@@ -379,6 +379,8 @@ let restoreMsg=null;
 
 function route(){
   const h=location.hash.replace('#','');
+  if(h.indexOf('CLS1-')===0){const c=parseClassCode(h);
+    if(c){if(!(stu&&stu.cls&&stu.cls.id===c.id&&!stu.kiosk))stu={step:'who',cls:c,kiosk:false};view={name:'student'};render();return}}
   if(h==='student'){if(!stu||stu.kiosk)stu={step:'code',kiosk:false};view={name:'student'}}
   else if(h==='teacher'){view={name:'teacher'}}
   else view={name:'home'};
@@ -411,7 +413,7 @@ function renderHome(){
     <div class="card sage">
       <span class="secno">для ребят</span>
       <h3>Я ученик</h3>
-      <p>Вставь код класса от учителя, ответь на ${'несколько'} вопросов и отправь учителю свой код ответа.</p>
+      <p>Открой ссылку своего класса от учителя, ответь на несколько вопросов и отправь учителю свой код ответа.</p>
       <div><a class="btn primary" href="#student">Пройти опрос</a></div>
     </div>
     <div class="card blue">
@@ -425,8 +427,8 @@ function renderHome(){
     <span class="secno">/01</span>
     <h2>Как это <em>работает</em></h2>
     <div class="steps">
-      <div><span class="big-no">·01</span><b>Список класса</b><p class="muted small">Учитель вводит фамилии и имена. Программа выдаёт код класса.</p></div>
-      <div><span class="big-no">·02</span><b>Опрос по ссылке</b><p class="muted small">Ученики открывают эту страницу, вставляют код и выбирают одноклассников. Можно провести опрос и на одном компьютере в классе.</p></div>
+      <div><span class="big-no">·01</span><b>Список класса</b><p class="muted small">Учитель вводит фамилии и имена. Программа выдаёт ссылку для класса.</p></div>
+      <div><span class="big-no">·02</span><b>Опрос по ссылке</b><p class="muted small">Ученики открывают ссылку класса, находят себя в списке и выбирают одноклассников. Можно провести опрос и на одном компьютере в классе.</p></div>
       <div><span class="big-no">·03</span><b>Коды ответов</b><p class="muted small">Каждый ученик получает короткий код и отправляет его учителю лично.</p></div>
       <div><span class="big-no">·04</span><b>Отчёт</b><p class="muted small">Учитель вставляет коды — и сразу видит статусы, социограмму, группировки и рекомендации.</p></div>
     </div>
@@ -444,11 +446,9 @@ function renderStudent(){
   if(s.step==='code')return `
     <div class="card">
       <span class="tag">Опрос для учеников</span>
-      <h2>Наш <em>класс</em></h2>
-      <p>Учитель прислал тебе <b>код класса</b> — длинную строку, которая начинается с <span class="codebox" style="display:inline;padding:2px 6px">CLS1-</span>. Скопируй её целиком и вставь сюда. Можно вставить всё сообщение учителя.</p>
-      <label class="f" for="cls-in">Код класса<textarea id="cls-in" class="code" placeholder="CLS1-…"></textarea></label>
-      ${s.err?`<div class="msg err">${esc(s.err)}</div>`:''}
-      <div class="row"><button class="btn primary" data-act="stu-code">Продолжить</button></div>
+      <h2>Нужна ссылка <em>твоего класса</em></h2>
+      <p>Опрос открывается по ссылке, которую прислал классный руководитель в чат класса. Нажми на неё — и сразу увидишь список своего класса.</p>
+      <p class="muted small">Если ссылки нет, попроси её у классного руководителя.</p>
     </div>`;
   const cl=s.cls;
   if(s.step==='who'){
@@ -617,13 +617,16 @@ function renderClass(){
   ${body}`;
 }
 
+function classLink(cl){
+  const base=/^https?:$/.test(location.protocol)&&!/claude|anthropic/.test(location.hostname)?location.origin+location.pathname.replace(/index\.html$/,''):'https://fkrotovworked-netizen.github.io/sociometry-sosh7/';
+  return base+'#'+cl.code;
+}
 function inviteText(cl){
   return `Ребята, пройдите, пожалуйста, короткий опрос о нашем классе (5 минут).
-1) Откройте ссылку: ${/github\.io$/.test(location.hostname)?location.origin+location.pathname.replace(/index\.html$/,''):'[вставьте ссылку на эту страницу]'}
-2) Нажмите «Я ученик».
-3) Вставьте код класса:
-${cl.code}
-4) Ответьте на вопросы и пришлите мне код ответа ЛИЧНЫМ сообщением (не в общий чат).
+1) Откройте ссылку:
+${classLink(cl)}
+2) Найдите себя в списке и ответьте на вопросы.
+3) В конце появится код ответа — пришлите его мне ЛИЧНЫМ сообщением (не в общий чат).
 Отвечайте сами, честно и не показывайте ответы друг другу. Ваши ответы увижу только я.`;
 }
 function tabShare(cl){
@@ -632,9 +635,9 @@ function tabShare(cl){
     <div class="card">
       <span class="secno">/01</span>
       <h3>Сообщение для класса</h3>
-      <p class="small muted">Скопируйте и отправьте в чат класса (если в тексте есть скобки — вставьте вместо них ссылку на эту страницу). Код класса содержит только список имён, ответов в нём нет.</p>
+      <p class="small muted">Скопируйте и отправьте в чат класса. Ссылка ведёт сразу в опрос именно этого класса: дети откроют её и увидят список одноклассников.</p>
       <div class="codebox" id="invite" style="user-select:text">${esc(inviteText(cl))}</div>
-      <div class="row"><button class="btn primary" data-act="copy-invite">Скопировать сообщение</button><button class="btn ghost small" data-act="copy-code">Только код класса</button></div>
+      <div class="row"><button class="btn primary" data-act="copy-invite">Скопировать сообщение</button><button class="btn ghost small" data-act="copy-link">Только ссылку</button></div>
     </div>
     <div class="card butter">
       <span class="secno">/02</span>
@@ -1023,9 +1026,6 @@ function reportFile(cl){
 
 /* ================= Действия ================= */
 const ACT={
-  'stu-code'(){const v=document.getElementById('cls-in').value;const c=parseClassCode(v);
-    if(!c){stu.err='Код не распознан. Скопируй его целиком — он начинается с CLS1- — и вставь ещё раз.';render();return}
-    stu={step:'who',cls:c,kiosk:false};render()},
   'stu-self'(b){stu.self=+b.dataset.i;stu.step='intro';stu.ans=qList(stu.cls).map(()=>[]);stu.qi=0;render();scrollTo(0,0)},
   'stu-back-who'(){stu.step='who';render()},
   'stu-start'(){stu.step='q';stu.qi=0;render();scrollTo(0,0)},
@@ -1059,7 +1059,7 @@ const ACT={
   'opt-neg'(b){tv.neg=b.checked;render()},
   'opt-mut'(b){tv.mut=b.checked;render()},
   'copy-invite'(b){copy(inviteText(getClass(view.id)),b,document.getElementById('invite'))},
-  'copy-code'(b){copy(getClass(view.id).code,b,document.getElementById('invite'))},
+  'copy-link'(b){copy(classLink(getClass(view.id)),b,document.getElementById('invite'))},
   'import'(){const cl=getClass(view.id);tv.importMsg=importAnswers(cl,document.getElementById('codes-in').value);save();render()},
   'del-ans'(b){const i=b.dataset.i;if(tv.confirm!=='a'+i){tv.confirm='a'+i;render();return}
     delete getClass(view.id).answers[i];tv.confirm=null;save();render()},
