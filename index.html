@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Социометрия класса</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: одна колонка до 980px, кремовая бумага в клетку, карточки-листы как в памятках СОШ № 7 */
+:root{
+  --bg:#FBF8F2; --grid:rgba(44,52,51,.045); --card:#FFFFFF; --ink:#2C3433; --soft:#5E6A68; --line:#E6E0D3;
+  --sage:#DDE9D5; --sage-d:#6F9463; --blue:#DCE7F1; --blue-d:#5F81A3; --butter:#F7ECC6; --gold:#B48A2C;
+  --rose:#F5E1DC; --rose-d:#B9715F; --focus:#5F81A3;
+  --f-display:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --f-body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-hand:"Caveat","Segoe Print",cursive;
+  --f-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:18px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#1C2221; --grid:rgba(255,255,255,.035); --card:#252D2C; --ink:#ECE7DD; --soft:#A8B2AF; --line:#38433F;
+  --sage:#2E3B2B; --sage-d:#9CC08F; --blue:#25323D; --blue-d:#94B2CF; --butter:#3B3523; --gold:#E0BF6A;
+  --rose:#3D2B27; --rose-d:#E0A291; --focus:#94B2CF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1C2221; --grid:rgba(255,255,255,.035); --card:#252D2C; --ink:#ECE7DD; --soft:#A8B2AF; --line:#38433F;
+  --sage:#2E3B2B; --sage-d:#9CC08F; --blue:#25323D; --blue-d:#94B2CF; --butter:#3B3523; --gold:#E0BF6A;
+  --rose:#3D2B27; --rose-d:#E0A291; --focus:#94B2CF; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15.5px/1.6 var(--f-body);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:26px 26px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 48px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1,h2,h3{font-family:var(--f-display);font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,7vw,64px);letter-spacing:.01em}
+h2{font-size:clamp(28px,4.4vw,38px);text-transform:uppercase;letter-spacing:.03em}
+h3{font-size:24px}
+h1 em,h2 em{font-style:italic;color:var(--blue-d);text-transform:none;font-weight:500}
+p{margin:0}
+a{color:var(--blue-d)}
+.muted{color:var(--soft)}
+.small{font-size:13.5px}
+.hand{font-family:var(--f-hand);font-size:22px;color:var(--rose-d);line-height:1.1}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2.5px solid var(--focus);outline-offset:2px;border-radius:8px}
+
+/* шапка */
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top .logo{width:46px;height:46px;flex:none}
+.top .school{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.top .school b{font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
+.top .school span{font-size:13px;color:var(--soft)}
+.top nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+
+/* кнопки */
+.btn{appearance:none;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:600 14.5px/1 var(--f-body);
+  padding:12px 18px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none;transition:background .15s,transform .1s}
+.btn:hover{background:var(--card)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--ink);color:var(--bg)}
+.btn.primary:hover{background:var(--soft);border-color:var(--soft)}
+.btn.ghost{border-color:var(--line)}
+.btn.danger{border-color:var(--rose-d);color:var(--rose-d)}
+.btn.small{padding:8px 13px;font-size:13px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* карточки */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;display:flex;flex-direction:column;gap:14px;min-width:0;position:relative}
+.card.sage{background:var(--sage);border-color:transparent}
+.card.blue{background:var(--blue);border-color:transparent}
+.card.butter{background:var(--butter);border-color:transparent}
+.card.rose{background:var(--rose);border-color:transparent}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:var(--butter);color:var(--ink);align-self:flex-start}
+.tape{position:absolute;top:-11px;left:28px;width:84px;height:22px;background:var(--butter);opacity:.85;transform:rotate(-4deg);border-radius:3px}
+.secno{font-family:var(--f-display);font-style:italic;font-size:22px;color:var(--soft)}
+.sub{font-family:var(--f-display);font-style:italic;font-size:21px;color:var(--soft)}
+.big-no{font-family:var(--f-display);font-size:40px;font-weight:600;color:var(--blue-d);line-height:1}
+
+/* герой */
+.hero{background:var(--butter);border-radius:28px;padding:34px 30px;display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:var(--sage);opacity:.7}
+.hero::before{content:"";position:absolute;right:90px;bottom:-80px;width:150px;height:150px;border-radius:50%;background:var(--blue);opacity:.7}
+.hero>*{position:relative;z-index:1}
+.hero .lead{max-width:60ch;font-size:16.5px}
+
+/* формы */
+label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+label.f small{font-weight:400;color:var(--soft)}
+input[type=text],select,textarea{font:15px/1.5 var(--f-body);color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;width:100%}
+textarea{min-height:120px;resize:vertical}
+textarea.code,.codebox{font-family:var(--f-mono);font-size:13px;word-break:break-all}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14.5px}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--sage-d);flex:none}
+.codebox{background:var(--bg);border:1.5px dashed var(--line);border-radius:12px;padding:12px 14px;user-select:all;max-height:170px;overflow:auto;white-space:pre-wrap}
+.msg{padding:11px 14px;border-radius:12px;font-size:14.5px}
+.msg.ok{background:var(--sage)}
+.msg.warn{background:var(--butter)}
+.msg.err{background:var(--rose)}
+
+/* опрос ученика */
+.q-text{font-family:var(--f-display);font-size:clamp(26px,4.6vw,34px);font-weight:600;line-height:1.15}
+.progress{height:6px;background:var(--line);border-radius:6px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--sage-d);border-radius:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{appearance:none;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:500 15px/1.2 var(--f-body);padding:11px 15px;border-radius:999px;cursor:pointer}
+.chip:hover{border-color:var(--soft)}
+.chip.on{background:var(--sage);border-color:var(--sage-d);font-weight:700}
+.chip.on.neg{background:var(--rose);border-color:var(--rose-d)}
+.chip[disabled]{opacity:.35;cursor:not-allowed}
+.chip.done{opacity:.55}
+
+/* вкладки */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1.5px solid var(--line);padding-bottom:10px}
+.tab{appearance:none;border:0;background:transparent;font:600 14.5px var(--f-body);color:var(--soft);padding:9px 14px;border-radius:999px;cursor:pointer}
+.tab.on{background:var(--ink);color:var(--bg)}
+.seg{display:inline-flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;flex-wrap:wrap}
+.seg button{appearance:none;border:0;background:transparent;font:600 13.5px var(--f-body);color:var(--soft);padding:8px 13px;border-radius:999px;cursor:pointer}
+.seg button.on{background:var(--blue);color:var(--ink)}
+
+/* итоги */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tile .v{font-family:var(--f-display);font-size:38px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.tile .k{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--soft)}
+.tile .d{font-size:13px;color:var(--soft)}
+.lvl{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;align-self:flex-start}
+.lvl.hi{background:var(--sage)} .lvl.mid{background:var(--butter)} .lvl.lo{background:var(--rose)}
+
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.st::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.st-star{background:var(--butter);color:var(--gold)}
+.st-pref{background:var(--sage);color:var(--sage-d)}
+.st-acc{background:var(--blue);color:var(--blue-d)}
+.st-iso{background:var(--bg);color:var(--soft);border:1px solid var(--line)}
+.st-rej{background:var(--rose);color:var(--rose-d)}
+.st span{color:var(--ink)}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--soft);font-weight:700;background:var(--bg)}
+td.c,th.c{text-align:center}
+tr:last-child td{border-bottom:0}
+table.mx{font-size:12.5px;width:auto}
+table.mx th,table.mx td{padding:5px 7px;text-align:center;border:1px solid var(--line)}
+table.mx td.name,table.mx th.name{text-align:left;white-space:nowrap}
+table.mx td.p{background:var(--sage)} table.mx td.n{background:var(--rose)} table.mx td.m{background:var(--blue);font-weight:700}
+table.mx td.self{background:var(--line)}
+table.mx tfoot td{font-weight:700;background:var(--bg)}
+
+.socio{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px;overflow-x:auto}
+.socio svg{display:block;width:100%;max-width:720px;min-width:520px;margin:0 auto;height:auto}
+.socio text{font-family:var(--f-body);fill:var(--ink)}
+.ring{fill:none;stroke:var(--line);stroke-width:1.2}
+.ringlbl{font-family:var(--f-display)!important;font-style:italic;font-size:15px;fill:var(--soft)!important}
+.e-pos{stroke:var(--sage-d);stroke-width:1.3;fill:none;opacity:.75}
+.e-mut{stroke:var(--blue-d);stroke-width:3;fill:none}
+.e-neg{stroke:var(--rose-d);stroke-width:1.3;fill:none;stroke-dasharray:5 4;opacity:.85}
+.mk-pos{fill:var(--sage-d)} .mk-neg{fill:var(--rose-d)}
+.n-star{fill:var(--butter);stroke:var(--gold)} .n-pref{fill:var(--sage);stroke:var(--sage-d)} .n-acc{fill:var(--blue);stroke:var(--blue-d)}
+.n-iso{fill:var(--card);stroke:var(--soft)} .n-rej{fill:var(--rose);stroke:var(--rose-d)}
+.node{stroke-width:2}
+.node.noans{stroke-dasharray:3 2}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--soft);align-items:center}
+.legend i{display:inline-block;vertical-align:middle;margin-right:6px}
+
+ul.dots{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+ul.dots li{padding-left:20px;position:relative}
+ul.dots li::before{content:"";position:absolute;left:3px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--sage-d)}
+ul.dots.rose li::before{background:var(--rose-d)}
+ul.dots.blue li::before{background:var(--blue-d)}
+.person{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;background:var(--card)}
+.person .nm{font-weight:700;font-size:16px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px 18px;transform:rotate(-.6deg);display:flex;flex-direction:column;gap:6px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.steps>div{display:flex;flex-direction:column;gap:6px}
+.list-answers{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.ans-row{display:flex;align-items:center;gap:8px;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-size:14px}
+.ans-row .ok{color:var(--sage-d);font-weight:700}
+.ans-row .no{color:var(--soft)}
+.classcard{cursor:pointer;text-align:left;font:inherit;color:inherit}
+.classcard:hover{border-color:var(--soft)}
+details summary{cursor:pointer;font-weight:700}
+footer{font-size:13px;color:var(--soft);display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px}
+footer .logo{width:26px;height:26px}
+@media (max-width:560px){.card{padding:18px}.hero{padding:26px 20px}.top nav{margin-left:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <img class="logo" src="ship.png" alt="Эмблема МАОУ СОШ № 7">
+    <div class="school"><b>МАОУ СОШ № 7</b><span>г. Тюмень · психологическая служба</span></div>
+    <nav>
+      <a class="btn ghost small" href="#student">Я ученик</a>
+      <a class="btn ghost small" href="#teacher">Я классный руководитель</a>
+    </nav>
+  </header>
+  <main id="app" class="wrap" aria-live="polite"></main>
+  <footer>
+    <img class="logo" src="ship.png" alt="">
+    <span>МАОУ СОШ № 7 · Социометрия класса (методика Дж. Морено)</span>
+    <span style="margin-left:auto">Подготовила: Короткова О. И., педагог-психолог</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const app=document.getElementById('app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= Вопросы методики ================= */
+const QS={
+ 'b+':{crit:'b',sign:1,
+   s:'С кем из одноклассников ты хотел(а) бы вместе готовиться к уроку или работать над проектом?',
+   j:'С кем из ребят в классе ты хотел(а) бы сидеть за одной партой?'},
+ 'e+':{crit:'e',sign:1,
+   s:'Кого из одноклассников ты пригласил(а) бы на свой день рождения или в поход?',
+   j:'Кого из класса ты позвал(а) бы к себе на день рождения?'},
+ 'b-':{crit:'b',sign:-1,
+   s:'С кем из одноклассников тебе было бы трудно работать вместе над заданием?',
+   j:'С кем из класса тебе не хотелось бы сидеть за одной партой?'},
+ 'e-':{crit:'e',sign:-1,
+   s:'Кого из одноклассников ты не стал(а) бы приглашать на свой праздник?',
+   j:'Кого из класса ты не стал(а) бы звать на свой день рождения?'}
+};
+const qList=cl=>cl.neg?['b+','e+','b-','e-']:['b+','e+'];
+const CRIT={b:'Деловой',e:'Эмоциональный',all:'Сводно'};
+const CRIT_LONG={b:'деловой критерий (совместная учёба)',e:'эмоциональный критерий (дружба, досуг)',all:'оба критерия вместе'};
+const ST={
+ star:{t:'«Звёзды»',r:'I',d:'получили больше всего выборов'},
+ pref:{t:'Предпочитаемые',r:'II',d:'выбирают охотно'},
+ acc:{t:'Принятые',r:'III',d:'1–2 выбора, небольшой круг общения'},
+ iso:{t:'Изолированные',r:'IV',d:'не получили ни одного выбора'},
+ rej:{t:'Отвергаемые',r:'IV',d:'отказов больше, чем выборов'}
+};
+const ST_ORDER=['star','pref','acc','iso','rej'];
+
+/* ================= Кодирование ================= */
+const A='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const CH=' \n|абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-«»"()№/\'!?:;_+';
+function encStr(s){const b=[];for(let i=0;i<s.length;i++){const k=CH.indexOf(s[i]);if(k>=0)b.push(k);else{const c=s.charCodeAt(i);b.push(255,c>>8,c&255)}}return b}
+function decStr(b){let s='';for(let i=0;i<b.length;i++){if(b[i]===255){s+=String.fromCharCode((b[i+1]<<8)|b[i+2]);i+=2}else{if(b[i]>=CH.length)throw 0;s+=CH[b[i]]}}return s}
+function b64u(bytes){let s='';bytes.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unb64u(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const s=atob(t);return Array.from(s,c=>c.charCodeAt(0))}
+function hash4(s){let h=5381;for(let i=0;i<s.length;i++)h=(Math.imul(h,33)+s.charCodeAt(i))>>>0;return (h%1679616).toString(36).padStart(4,'0')}
+function chk(s){let h=0;for(let i=0;i<s.length;i++)h=(h+s.charCodeAt(i)*(i+1))%62;return A[h]}
+
+function classCode(cl){
+  const head=['1',cl.name,cl.age,cl.k,cl.neg?1:0].join('|');
+  const body=cl.students.map(s=>s.n+(s.g?'|'+s.g:'')).join('\n');
+  return 'CLS1-'+b64u(encStr(head+'\n'+body));
+}
+function parseClassCode(text){
+  const m=String(text||'').replace(/\s+/g,'').match(/CLS1-([A-Za-z0-9_-]{8,})/);
+  if(!m)return null;
+  try{
+    const lines=decStr(unb64u(m[1])).split('\n');
+    const h=lines.shift().split('|');
+    if(h[0]!=='1')return null;
+    const students=lines.filter(Boolean).map(l=>{const p=l.split('|');return {n:p[0],g:p[1]||''}});
+    const k=+h[3];
+    if(students.length<3||!(k>=1&&k<=5))return null;
+    const code='CLS1-'+m[1];
+    return {id:hash4(code),code,name:h[1],age:h[2]==='j'?'j':'s',k,neg:h[4]==='1',students};
+  }catch(e){return null}
+}
+function answerCode(cid,self,ans){
+  const body='SM1-'+cid+'-'+A[self]+'-'+ans.map(a=>a.map(j=>A[j]).join('')).join('.');
+  return body+'-'+chk(body);
+}
+function importAnswers(cl,text){
+  const re=/SM1-([0-9a-z]{4})-([0-9A-Za-z])-([0-9A-Za-z.]*)-([0-9A-Za-z])/g;
+  const r={added:0,updated:0,same:0,foreign:0,broken:0};
+  const N=cl.students.length,nq=qList(cl).length;
+  let m;
+  while((m=re.exec(text))){
+    if(m[1]!==cl.id){r.foreign++;continue}
+    const body=m[0].slice(0,-2);
+    if(chk(body)!==m[4]){r.broken++;continue}
+    const self=A.indexOf(m[2]);const segs=m[3].split('.');
+    if(self<0||self>=N||segs.length!==nq){r.broken++;continue}
+    let ok=true;
+    const ans=segs.map(sg=>{const arr=[...sg].map(c=>A.indexOf(c));
+      if(arr.length>cl.k||new Set(arr).size!==arr.length||arr.some(j=>j<0||j>=N||j===self))ok=false;return arr});
+    if(!ok){r.broken++;continue}
+    const prev=cl.answers[self];
+    if(!prev)r.added++;else if(JSON.stringify(prev)===JSON.stringify(ans))r.same++;else r.updated++;
+    cl.answers[self]=ans;
+  }
+  return r;
+}
+
+/* ================= Хранилище (только этот браузер) ================= */
+const KEY='sociometry-sosh7-v1';
+let store={classes:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.classes))store=s}catch(e){}
+let saveOk=true;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store));saveOk=true}catch(e){saveOk=false}}
+const getClass=id=>store.classes.find(c=>c.id===id);
+
+/* ================= Скачивание (если доступно) ================= */
+let dl=null;
+try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dl=d;render()}).catch(()=>{})}catch(e){}
+async function saveFile(filename,data,btn){
+  if(!dl)return;
+  try{await dl.save({filename,data});flash(btn,'Сохранено')}
+  catch(e){flash(btn,e&&e.code==='declined'?'Отменено':'Не получилось')}
+}
+function flash(btn,text){if(!btn)return;const o=btn.textContent;btn.textContent=text;setTimeout(()=>{btn.textContent=o},1800)}
+async function copy(text,btn,area){
+  try{await navigator.clipboard.writeText(text);flash(btn,'Скопировано ✓')}
+  catch(e){if(area){const r=document.createRange();r.selectNodeContents(area);const s=getSelection();s.removeAllRanges();s.addRange(r)}flash(btn,'Выделено — нажмите Ctrl+C')}
+}
+
+/* ================= Обработка по Морено ================= */
+function analyze(cl,crit){
+  const N=cl.students.length,k=cl.k,qs=qList(cl);
+  const posQ=[],negQ=[];
+  qs.forEach((id,i)=>{const q=QS[id];if(crit!=='all'&&q.crit!==crit)return;(q.sign>0?posQ:negQ).push(i)});
+  const m=posQ.length,mn=negQ.length;
+  const P=Array(N).fill(0),R=Array(N).fill(0),given=Array(N).fill(0),givenNeg=Array(N).fill(0);
+  const cp=[...Array(N)].map(()=>Array(N).fill(0)),cn=[...Array(N)].map(()=>Array(N).fill(0));
+  const answered=Object.keys(cl.answers).map(Number).filter(i=>i<N);
+  let totalPos=0;
+  answered.forEach(i=>{const a=cl.answers[i];
+    posQ.forEach(q=>(a[q]||[]).forEach(j=>{P[j]++;cp[i][j]++;given[i]++;totalPos++}));
+    negQ.forEach(q=>(a[q]||[]).forEach(j=>{R[j]++;cn[i][j]++;givenNeg[i]++}));
+  });
+  const mutual=[],mutualNeg=[],mc=Array(N).fill(0);
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+    if(cp[i][j]&&cp[j][i]){mutual.push([i,j]);mc[i]++;mc[j]++}
+    if(cn[i][j]&&cn[j][i])mutualNeg.push([i,j]);
+  }
+  const tStar=2*k*m,tPref=k*m,tRej=2*Math.max(1,mn);
+  const status=P.map((p,i)=>{
+    if(mn&&R[i]>=tRej&&R[i]>p&&p<tPref)return 'rej';
+    if(p>=tStar)return 'star';if(p>=tPref)return 'pref';if(p>=1)return 'acc';return 'iso';
+  });
+  // микрогруппы — связные компоненты по взаимным выборам
+  const par=[...Array(N).keys()];const f=x=>par[x]===x?x:(par[x]=f(par[x]));
+  mutual.forEach(([i,j])=>{par[f(i)]=f(j)});
+  const comp={};for(let i=0;i<N;i++){if(!mc[i])continue;(comp[f(i)]=comp[f(i)]||[]).push(i)}
+  const groups=Object.values(comp).sort((a,b)=>b.length-a.length);
+  const cnt={};ST_ORDER.forEach(s=>cnt[s]=0);status.forEach(s=>cnt[s]++);
+  const fav=cnt.star+cnt.pref,unfav=cnt.acc+cnt.iso+cnt.rej;
+  const kbv=Math.abs(fav-unfav)<=1?'mid':(fav>unfav?'hi':'lo');
+  const isoIdx=Math.round((cnt.iso+cnt.rej)/N*100);
+  const recip=totalPos?Math.round(2*mutual.length/totalPos*100):0;
+  let cross=0;mutual.forEach(([i,j])=>{const a=cl.students[i].g,b=cl.students[j].g;if(a&&b&&a!==b)cross++});
+  const hasG=cl.students.some(s=>s.g);
+  return {N,k,m,mn,crit,P,R,given,givenNeg,cp,cn,mutual,mutualNeg,mc,status,groups,cnt,fav,unfav,kbv,isoIdx,recip,
+    answered,responded:answered.length,totalPos,cross,hasG,thresholds:{tStar,tPref,tRej}};
+}
+
+/* ================= Имена ================= */
+function short(n){const p=n.trim().split(/\s+/);return p.length>1?p[0]+' '+p[1][0]+'.':p[0]}
+const nm=(cl,i)=>esc(cl.students[i].n);
+const list=(cl,arr)=>arr.length?arr.map(i=>nm(cl,i)).join(', '):'—';
+function plural(n,a,b,c){const m10=n%10,m100=n%100;return m10===1&&m100!==11?a:(m10>=2&&m10<=4&&(m100<12||m100>14)?b:c)}
+
+/* ================= Состояние интерфейса ================= */
+let view={name:'home'};
+let stu=null;          // прохождение опроса
+let tv={tab:'share',crit:'all',neg:false,mut:false,confirm:null,importMsg:null,mxOpen:false};
+let form=null;         // черновик нового класса
+let restoreMsg=null;
+
+function route(){
+  const h=location.hash.replace('#','');
+  if(h==='student'){if(!stu||stu.kiosk)stu={step:'code',kiosk:false};view={name:'student'}}
+  else if(h==='teacher'){view={name:'teacher'}}
+  else view={name:'home'};
+  render();
+}
+function go(name,extra){
+  view=Object.assign({name},extra||{});
+  const want=name==='student'&&!(stu&&stu.kiosk)?'#student':(name==='home'?'':'#teacher');
+  if(location.hash!==want){try{history.replaceState(null,'',want||location.pathname+location.search)}catch(e){location.hash=want}}
+  render();window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+document.querySelectorAll('.top nav a').forEach(a=>a.addEventListener('click',e=>{if(location.hash===a.getAttribute('href')){e.preventDefault();route();window.scrollTo(0,0)}}));
+
+/* ================= Экраны ================= */
+function render(){
+  const v=view.name;
+  app.innerHTML=v==='student'?renderStudent():v==='teacher'?renderTeacher():v==='new'?renderNew():v==='class'?renderClass():renderHome();
+}
+
+function renderHome(){
+  return `
+  <section class="hero">
+    <span class="tag">Исследование для классных руководителей</span>
+    <h1>Социометрия <em>класса</em></h1>
+    <p class="sub">(кто с кем дружит и кому сейчас одиноко)</p>
+    <p class="lead">Онлайн-опрос по методике Дж. Морено. Ученики отвечают по ссылке с телефона, а программа сама строит социоматрицу, социограмму, считает индексы и пишет рекомендации для учителя и родителей.</p>
+  </section>
+  <div class="grid2">
+    <div class="card sage">
+      <span class="secno">для ребят</span>
+      <h3>Я ученик</h3>
+      <p>Вставь код класса от учителя, ответь на ${'несколько'} вопросов и отправь учителю свой код ответа.</p>
+      <div><a class="btn primary" href="#student">Пройти опрос</a></div>
+    </div>
+    <div class="card blue">
+      <span class="secno">для педагогов</span>
+      <h3>Я классный руководитель</h3>
+      <p>Внесите список класса, разошлите код, соберите ответы и получите готовый отчёт с рекомендациями.</p>
+      <div><a class="btn primary" href="#teacher">Открыть кабинет</a></div>
+    </div>
+  </div>
+  <div class="card">
+    <span class="secno">/01</span>
+    <h2>Как это <em>работает</em></h2>
+    <div class="steps">
+      <div><span class="big-no">·01</span><b>Список класса</b><p class="muted small">Учитель вводит фамилии и имена. Программа выдаёт код класса.</p></div>
+      <div><span class="big-no">·02</span><b>Опрос по ссылке</b><p class="muted small">Ученики открывают эту страницу, вставляют код и выбирают одноклассников. Можно провести опрос и на одном компьютере в классе.</p></div>
+      <div><span class="big-no">·03</span><b>Коды ответов</b><p class="muted small">Каждый ученик получает короткий код и отправляет его учителю лично.</p></div>
+      <div><span class="big-no">·04</span><b>Отчёт</b><p class="muted small">Учитель вставляет коды — и сразу видит статусы, социограмму, группировки и рекомендации.</p></div>
+    </div>
+  </div>
+  <div class="note">
+    <span class="hand">Про личные данные</span>
+    <p class="small">Ответы никуда не отправляются: список класса и результаты хранятся только в браузере учителя. Ученики передают учителю короткий код, по которому нельзя прочитать имена без списка класса.</p>
+  </div>`;
+}
+
+/* ---------- Ученик ---------- */
+function renderStudent(){
+  if(!stu)stu={step:'code',kiosk:false};
+  const s=stu;
+  if(s.step==='code')return `
+    <div class="card">
+      <span class="tag">Опрос для учеников</span>
+      <h2>Наш <em>класс</em></h2>
+      <p>Учитель прислал тебе <b>код класса</b> — длинную строку, которая начинается с <span class="codebox" style="display:inline;padding:2px 6px">CLS1-</span>. Скопируй её целиком и вставь сюда. Можно вставить всё сообщение учителя.</p>
+      <label class="f" for="cls-in">Код класса<textarea id="cls-in" class="code" placeholder="CLS1-…"></textarea></label>
+      ${s.err?`<div class="msg err">${esc(s.err)}</div>`:''}
+      <div class="row"><button class="btn primary" data-act="stu-code">Продолжить</button></div>
+    </div>`;
+  const cl=s.cls;
+  if(s.step==='who'){
+    const done=s.kiosk?getClass(cl.id).answers:{};
+    return `
+    <div class="card">
+      <span class="tag">${esc(cl.name)}</span>
+      <h2>Найди себя <em>в списке</em></h2>
+      <p class="muted">Нажми на своё имя.</p>
+      <div class="chips">${cl.students.map((p,i)=>`<button class="chip ${done[i]?'done':''}" data-act="stu-self" data-i="${i}">${esc(p.n)}${done[i]?' ✓':''}</button>`).join('')}</div>
+      ${s.kiosk?`<div class="row"><button class="btn ghost" data-act="kiosk-end">Завершить опрос и вернуться в кабинет</button></div>`:''}
+    </div>`;
+  }
+  if(s.step==='intro'){
+    const n=qList(cl).length;
+    return `
+    <div class="card butter">
+      <span class="hand">Привет, ${esc(cl.students[s.self].n.split(/\s+/).slice(-1)[0])}!</span>
+      <h2>Перед тем <em>как начать</em></h2>
+      <ul class="dots">
+        <li>Будет ${n} ${plural(n,'вопрос','вопроса','вопросов')}. В каждом можно выбрать <b>до ${cl.k}</b> ${plural(cl.k,'одноклассника','одноклассников','одноклассников')}.</li>
+        <li>Здесь нет правильных и неправильных ответов. Это не контрольная.</li>
+        <li>Отвечай сам(а), не советуйся с соседом и не показывай свои ответы.</li>
+        <li>Твои ответы увидит только классный руководитель. Никто в классе их не узнает.</li>
+        ${cl.neg?'<li>В последних вопросах можно никого не выбирать, если не хочется.</li>':''}
+      </ul>
+      <div class="row"><button class="btn primary" data-act="stu-start">Начать</button><button class="btn ghost" data-act="stu-back-who">Это не я</button></div>
+    </div>`;
+  }
+  if(s.step==='q'){
+    const qs=qList(cl),qid=qs[s.qi],q=QS[qid],sel=s.ans[s.qi];
+    const full=sel.length>=cl.k;
+    return `
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><span class="tag">Вопрос ${s.qi+1} из ${qs.length}</span><span class="muted small num">Выбрано ${sel.length} из ${cl.k}</span></div>
+      <div class="progress"><i style="width:${(s.qi)/qs.length*100}%"></i></div>
+      <p class="q-text">${esc(q[cl.age])}</p>
+      <p class="muted small">${q.sign>0?`Выбери до ${cl.k} человек. Порядок не важен.`:`Можно выбрать до ${cl.k} человек — или никого.`}</p>
+      <div class="chips">${cl.students.map((p,i)=>i===s.self?'':`<button class="chip ${sel.includes(i)?'on'+(q.sign<0?' neg':''):''}" data-act="stu-pick" data-i="${i}" aria-pressed="${sel.includes(i)}" ${full&&!sel.includes(i)?'disabled':''}>${esc(p.n)}</button>`).join('')}</div>
+      <div class="row" style="justify-content:space-between">
+        <button class="btn ghost" data-act="stu-prev">Назад</button>
+        <button class="btn primary" data-act="stu-next">${s.qi===qs.length-1?'Готово':(sel.length?'Дальше':(q.sign>0?'Дальше без выбора':'Никого — дальше'))}</button>
+      </div>
+    </div>`;
+  }
+  if(s.step==='done'){
+    if(s.kiosk)return `
+    <div class="card sage">
+      <span class="hand">Спасибо!</span>
+      <h2>Ответ <em>сохранён</em></h2>
+      <p>Передай устройство учителю или следующему ученику.</p>
+      <div class="row"><button class="btn primary" data-act="kiosk-next">Следующий ученик</button><button class="btn ghost" data-act="kiosk-end">Завершить опрос</button></div>
+    </div>`;
+    return `
+    <div class="card sage">
+      <span class="hand">Спасибо, ты молодец!</span>
+      <h2>Твой код <em>ответа</em></h2>
+      <p>Скопируй этот код и отправь его <b>лично классному руководителю</b> (в личные сообщения). Не пересылай его в общий чат класса.</p>
+      <div class="codebox" id="ans-code">${esc(s.code)}</div>
+      <div class="row"><button class="btn primary" data-act="copy-ans">Скопировать код</button><button class="btn ghost" data-act="stu-restart">Изменить ответы</button></div>
+    </div>
+    <div class="note"><span class="hand">Если тебе сейчас трудно</span>
+      <p class="small">Если тебя обижают или тебе грустно, можно поговорить с педагогом-психологом школы или позвонить на Детский телефон доверия: <b>8-800-2000-122</b> (с мобильного — <b>124</b>), это бесплатно и анонимно.</p></div>`;
+  }
+  return '';
+}
+
+/* ---------- Кабинет учителя ---------- */
+function renderTeacher(){
+  const cls=store.classes;
+  return `
+  <div class="card">
+    <span class="tag">Кабинет классного руководителя</span>
+    <h2>Мои <em>классы</em></h2>
+    ${!saveOk?'<div class="msg err">Браузер не даёт сохранять данные (возможно, режим «инкогнито»). Работать можно, но после закрытия вкладки всё пропадёт — сделайте резервную копию.</div>':''}
+    ${cls.length?`<div class="grid3">${cls.map(c=>{const n=Object.keys(c.answers).length;return `
+      <button class="card classcard" data-act="open-class" data-id="${c.id}">
+        ${c.demo?'<span class="tag" style="background:var(--rose)">Пример</span>':''}
+        <h3>${esc(c.name)}</h3>
+        <span class="muted small num">${c.students.length} ${plural(c.students.length,'ученик','ученика','учеников')} · ответили ${n}</span>
+        <div class="progress"><i style="width:${n/c.students.length*100}%"></i></div>
+      </button>`}).join('')}</div>`
+      :`<p class="muted">Здесь пока нет классов. Создайте первый — или посмотрите, как выглядит готовый отчёт, на примере.</p>`}
+    <div class="row">
+      <button class="btn primary" data-act="new-class">Новый класс</button>
+      ${cls.some(c=>c.demo)?'':'<button class="btn ghost" data-act="demo">Посмотреть на примере</button>'}
+    </div>
+    <p class="muted small">Данные хранятся только в этом браузере на этом устройстве. Чтобы перенести класс на другой компьютер, используйте вкладку «Резервная копия».</p>
+  </div>
+  <details class="card">
+    <summary>Восстановить класс из резервной копии</summary>
+    <label class="f" for="restore-in">Вставьте текст резервной копии<textarea id="restore-in" class="code" placeholder='{"v":1, …}'></textarea></label>
+    <label class="f">…или выберите файл .json<input type="file" id="restore-file" accept=".json,application/json"></label>
+    ${restoreMsg?`<div class="msg ${restoreMsg.ok?'ok':'err'}">${esc(restoreMsg.t)}</div>`:''}
+    <div class="row"><button class="btn" data-act="restore">Восстановить</button></div>
+  </details>
+  ${methodCard()}`;
+}
+
+function methodCard(){return `
+  <details class="card">
+    <summary>О методике и правилах проведения</summary>
+    <p>Социометрия (Дж. Морено) показывает систему симпатий и антипатий в классе: кого выбирают, кто в стороне, есть ли группировки и конфликты. Используются два критерия: <b>деловой</b> (совместная учёба) и <b>эмоциональный</b> (дружба, досуг). По желанию добавляются вопросы об отказах.</p>
+    <ul class="dots">
+      <li>Проводите не раньше чем через 2–3 месяца после формирования класса. Повтор — через 4–6 месяцев, чтобы увидеть динамику.</li>
+      <li>В опросе должно участвовать не меньше 80% класса, иначе картина неполная.</li>
+      <li>Отсутствующих в день опроса тоже оставьте в списке: их могут выбирать.</li>
+      <li>Объясните цель спокойно: «Хотим лучше организовать работу в классе». Не связывайте опрос с оценками и наказаниями.</li>
+      <li>Ребята отвечают самостоятельно и не показывают ответы друг другу.</li>
+      <li>Вопросы об отказах — по согласованию с педагогом-психологом; в начальной школе их лучше не включать.</li>
+      <li>Результаты конфиденциальны: не зачитывайте их, не показывайте социограмму детям, не обсуждайте с родителями других детей.</li>
+    </ul>
+    <p class="muted small">Статусы — по Я. Л. Коломинскому: «звёзды» — от ${'2k'} выборов, предпочитаемые — от k, принятые — 1 выбор и больше, изолированные — 0 (k — число разрешённых выборов, в сводной таблице пороги удваиваются). Отвергаемые — получили не меньше двух отказов и отказов больше, чем выборов.</p>
+  </details>`}
+
+function renderNew(){
+  const f=form||{name:'',age:'s',k:3,neg:true,list:''};
+  return `
+  <div class="card">
+    <span class="tag">Новый класс</span>
+    <h2>Список <em>класса</em></h2>
+    <div class="grid2">
+      <label class="f" for="f-name">Класс<input type="text" id="f-name" value="${esc(f.name)}" placeholder="7 «Б»" maxlength="30"></label>
+      <label class="f" for="f-age">Возраст<select id="f-age"><option value="s" ${f.age==='s'?'selected':''}>5–11 класс</option><option value="j" ${f.age==='j'?'selected':''}>1–4 класс (вопросы проще)</option></select></label>
+      <label class="f" for="f-k">Сколько выборов в каждом вопросе<select id="f-k">${[1,2,3,4,5].map(n=>`<option ${+f.k===n?'selected':''}>${n}</option>`).join('')}</select><small>Классический вариант — 3 выбора.</small></label>
+      <div class="f"><span>Вопросы об отказах</span><label class="check"><input type="checkbox" id="f-neg" ${f.neg?'checked':''}><span>Включить вопросы «с кем не хотел бы…». Дают полную картину, но требуют бережности. В 1–4 классах лучше выключить.</span></label></div>
+    </div>
+    <label class="f" for="f-list">Ученики — каждый с новой строки
+      <small>Фамилия и имя (например «Иванов Пётр»). Чтобы на социограмме были видны мальчики и девочки, допишите через запятую «м» или «ж».</small>
+      <textarea id="f-list" style="min-height:260px" placeholder="Иванов Пётр, м&#10;Смирнова Анна, ж&#10;…">${esc(f.list)}</textarea></label>
+    ${f.err?`<div class="msg err">${esc(f.err)}</div>`:''}
+    <div class="row"><button class="btn primary" data-act="create">Создать класс</button><button class="btn ghost" data-act="to-teacher">Отмена</button></div>
+    <p class="muted small">После того как ученики начнут отвечать, список менять нельзя: коды ответов привязаны к порядку учеников.</p>
+  </div>`;
+}
+
+function readForm(){
+  form={name:document.getElementById('f-name').value.trim(),age:document.getElementById('f-age').value,
+    k:+document.getElementById('f-k').value,neg:document.getElementById('f-neg').checked,list:document.getElementById('f-list').value};
+}
+function parseList(txt){
+  const out=[];
+  txt.split(/\r?\n/).forEach(l=>{l=l.replace(/[|\t]/g,' ').replace(/\s+/g,' ').trim().replace(/^\d+[.)]\s*/,'');if(!l)return;
+    let g='';const m=l.match(/^(.+?)[\s,;]+\(?([мжМЖ])\)?\.?$/);
+    if(m){l=m[1].trim().replace(/[,;]$/,'');g=m[2].toLowerCase()}
+    out.push({n:l.slice(0,40),g})});
+  return out;
+}
+
+function renderClass(){
+  const cl=getClass(view.id);if(!cl){view={name:'teacher'};return renderTeacher()}
+  const n=Object.keys(cl.answers).length,N=cl.students.length;
+  const tabs=[['share','1. Раздать'],['collect',`2. Собрать ответы · ${n}/${N}`],['results','3. Результаты'],['file','Резервная копия']];
+  let body='';
+  if(tv.tab==='share')body=tabShare(cl);
+  else if(tv.tab==='collect')body=tabCollect(cl);
+  else if(tv.tab==='results')body=tabResults(cl);
+  else body=tabFile(cl);
+  return `
+  <div class="row"><button class="btn ghost small" data-act="to-teacher">← Все классы</button></div>
+  <div class="row" style="justify-content:space-between;align-items:flex-end">
+    <div><h1 style="font-size:clamp(36px,6vw,52px)">${esc(cl.name)}</h1>
+    <p class="muted small num">${N} ${plural(N,'ученик','ученика','учеников')} · до ${cl.k} ${plural(cl.k,'выбора','выборов','выборов')} в вопросе · ${cl.neg?'с вопросами об отказах':'только положительные выборы'}${cl.demo?' · <b>пример с вымышленными данными</b>':''}</p></div>
+  </div>
+  <nav class="tabs">${tabs.map(([id,t])=>`<button class="tab ${tv.tab===id?'on':''}" data-act="tab" data-tab="${id}">${t}</button>`).join('')}</nav>
+  ${body}`;
+}
+
+function inviteText(cl){
+  return `Ребята, пройдите, пожалуйста, короткий опрос о нашем классе (5 минут).
+1) Откройте ссылку: ${/github\.io$/.test(location.hostname)?location.origin+location.pathname.replace(/index\.html$/,''):'[вставьте ссылку на эту страницу]'}
+2) Нажмите «Я ученик».
+3) Вставьте код класса:
+${cl.code}
+4) Ответьте на вопросы и пришлите мне код ответа ЛИЧНЫМ сообщением (не в общий чат).
+Отвечайте сами, честно и не показывайте ответы друг другу. Ваши ответы увижу только я.`;
+}
+function tabShare(cl){
+  return `
+  <div class="grid2">
+    <div class="card">
+      <span class="secno">/01</span>
+      <h3>Сообщение для класса</h3>
+      <p class="small muted">Скопируйте и отправьте в чат класса (если в тексте есть скобки — вставьте вместо них ссылку на эту страницу). Код класса содержит только список имён, ответов в нём нет.</p>
+      <div class="codebox" id="invite" style="user-select:text">${esc(inviteText(cl))}</div>
+      <div class="row"><button class="btn primary" data-act="copy-invite">Скопировать сообщение</button><button class="btn ghost small" data-act="copy-code">Только код класса</button></div>
+    </div>
+    <div class="card butter">
+      <span class="secno">/02</span>
+      <h3>Или опрос в классе на одном устройстве</h3>
+      <p class="small">Подходит для младших школьников и для тех, у кого нет телефона. Ученики по очереди садятся за компьютер или планшет, выбирают себя в списке и отвечают. Ответы сразу попадают сюда, коды не нужны. Бумажные бланки тоже можно внести так.</p>
+      <div class="row"><button class="btn primary" data-act="kiosk">Начать опрос на этом устройстве</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <span class="secno">/03</span>
+    <h3>Что сказать ученикам перед опросом</h3>
+    <div class="note"><p><i>«Ребята, мы хотим, чтобы в нашем классе всем было комфортно учиться и общаться. Ответьте, пожалуйста, на несколько вопросов о ваших одноклассниках. Правильных и неправильных ответов нет. Отвечайте честно и самостоятельно. Ваши ответы увижу только я, и я никому их не покажу».</i></p></div>
+    <ul class="dots blue small">
+      <li>Нужны ответы не меньше чем от 80% класса.</li>
+      <li>Если кто-то отказывается отвечать — не настаивайте.</li>
+      <li>Не стойте за спиной у ребёнка, пока он отвечает.</li>
+    </ul>
+  </div>`;
+}
+
+function tabCollect(cl){
+  const N=cl.students.length;const m=tv.importMsg;
+  let msg='';
+  if(m){const parts=[];
+    if(m.added)parts.push(`добавлено: ${m.added}`);if(m.updated)parts.push(`обновлено: ${m.updated}`);if(m.same)parts.push(`уже были: ${m.same}`);
+    if(m.foreign)parts.push(`от другого класса: ${m.foreign}`);if(m.broken)parts.push(`повреждённых: ${m.broken}`);
+    msg=parts.length?`<div class="msg ${m.added||m.updated?'ok':'warn'}">Готово — ${parts.join(', ')}.${m.broken?' Повреждённый код мог обрезаться при копировании — попросите ученика прислать его ещё раз.':''}</div>`
+      :`<div class="msg warn">Коды ответов не найдены. Код выглядит так: SM1-${cl.id}-…</div>`}
+  return `
+  <div class="card">
+    <h3>Вставьте коды ответов</h3>
+    <p class="small muted">Можно вставить сразу всё: несколько сообщений, всю переписку. Программа сама найдёт коды вида <b>SM1-${cl.id}-…</b>. Если ученик прислал код повторно, ответ обновится.</p>
+    <textarea id="codes-in" class="code" placeholder="SM1-${cl.id}-…"></textarea>
+    ${msg}
+    <div class="row"><button class="btn primary" data-act="import">Добавить ответы</button><button class="btn ghost" data-act="kiosk">Ввести ответы на этом устройстве</button></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Кто ответил</h3><span class="muted small num">${Object.keys(cl.answers).length} из ${N}</span></div>
+    <div class="list-answers">${cl.students.map((s,i)=>{const has=!!cl.answers[i];const conf=tv.confirm==='a'+i;return `
+      <div class="ans-row"><span>${has?'<span class="ok">✓</span>':'<span class="no">○</span>'} ${esc(s.n)}</span>
+      ${has?`<button class="btn ${conf?'danger':'ghost'} small" data-act="del-ans" data-i="${i}">${conf?'Удалить?':'×'}</button>`:''}</div>`}).join('')}</div>
+  </div>`;
+}
+
+function tabFile(cl){
+  const json=JSON.stringify({v:1,cls:cl});
+  const conf=tv.confirm==='delclass';
+  return `
+  <div class="card">
+    <h3>Резервная копия класса</h3>
+    <p class="small muted">Сохраните этот текст (например, в заметки или письмо себе), чтобы открыть класс на другом компьютере: «Мои классы» → «Восстановить класс из резервной копии».</p>
+    <div class="codebox" id="backup">${esc(json)}</div>
+    <div class="row"><button class="btn primary" data-act="copy-backup">Скопировать</button>${dl?'<button class="btn ghost" data-act="dl-backup">Скачать файл .json</button>':''}</div>
+  </div>
+  <div class="card rose">
+    <h3>Удалить класс</h3>
+    <p class="small">Класс и все ответы будут удалены из этого браузера. Восстановить можно только из резервной копии.</p>
+    <div class="row"><button class="btn danger" data-act="del-class">${conf?'Нажмите ещё раз, чтобы удалить':'Удалить класс'}</button></div>
+  </div>`;
+}
+
+/* ---------- Результаты ---------- */
+function tabResults(cl){
+  const N=cl.students.length,resp=Object.keys(cl.answers).length;
+  if(resp<2)return `<div class="card"><h3>Пока мало ответов</h3><p class="muted">Отчёт появится, когда ответят хотя бы двое. Для надёжных выводов нужно не меньше 80% класса — это ${Math.ceil(N*.8)} ${plural(Math.ceil(N*.8),'ученик','ученика','учеников')}.</p><div class="row"><button class="btn primary" data-act="tab" data-tab="collect">Собрать ответы</button></div></div>`;
+  const a=analyze(cl,tv.crit);
+  return `
+  <div class="row" style="justify-content:space-between">
+    <div class="seg" role="group" aria-label="Критерий">${['all','b','e'].map(c=>`<button class="${tv.crit===c?'on':''}" data-act="crit" data-c="${c}">${CRIT[c]}</button>`).join('')}</div>
+    ${dl?'<button class="btn ghost small" data-act="dl-report">Скачать отчёт (.html)</button>':''}
+  </div>
+  <div id="report" class="wrap" style="max-width:none">${report(cl,a)}</div>`;
+}
+
+function report(cl,a){
+  const N=a.N;
+  const lvlTxt={hi:'высокий',mid:'средний',lo:'низкий'};
+  const isoLvl=a.isoIdx<=10?'hi':a.isoIdx<=20?'mid':'lo';
+  const recLvl=a.recip>=50?'hi':a.recip>=30?'mid':'lo';
+  const warn=a.responded<Math.ceil(N*.8)?`<div class="msg warn">Ответили ${a.responded} из ${N} (${Math.round(a.responded/N*100)}%). Для надёжных выводов нужно не меньше 80%. Статусы тех, кто не ответил, могут быть занижены у их друзей.</div>`:'';
+  return `
+  <div class="msg warn small"><b>Только для педагога.</b> Не показывайте результаты детям, не зачитывайте статусы и не обсуждайте конкретных детей с чужими родителями.</div>
+  ${warn}
+  <section class="wrap" style="max-width:none;gap:14px">
+    <span class="secno">/01 · ${esc(CRIT_LONG[a.crit])}</span>
+    <h2>Общая <em>картина</em></h2>
+    <div class="tiles">
+      <div class="tile"><span class="k">Ответили</span><span class="v">${a.responded}<span style="font-size:22px">/${N}</span></span><span class="d">${Math.round(a.responded/N*100)}% класса</span></div>
+      <div class="tile"><span class="k">Благополучие отношений</span><span class="v" style="font-size:30px">${lvlTxt[a.kbv]}</span><span class="d num">I+II статус: ${a.fav} · III+IV: ${a.unfav}</span><span class="lvl ${a.kbv}">КБВ</span></div>
+      <div class="tile"><span class="k">Индекс изолированности</span><span class="v">${a.isoIdx}%</span><span class="d">${a.cnt.iso+a.cnt.rej} ${plural(a.cnt.iso+a.cnt.rej,'ученик','ученика','учеников')} в IV категории</span><span class="lvl ${isoLvl}">${isoLvl==='hi'?'в норме':isoLvl==='mid'?'требует внимания':'неблагополучно'}</span></div>
+      <div class="tile"><span class="k">Взаимность выборов</span><span class="v">${a.recip}%</span><span class="d">${a.mutual.length} ${plural(a.mutual.length,'взаимная пара','взаимные пары','взаимных пар')}</span><span class="lvl ${recLvl}">${recLvl==='hi'?'высокая':recLvl==='mid'?'средняя':'низкая'}</span></div>
+    </div>
+    <div class="grid3">${ST_ORDER.filter(s=>s!=='rej'||a.mn).map(s=>`<div class="tile"><span class="st st-${s}"><span>${ST[s].r} · ${ST[s].t}</span></span><span class="v">${a.cnt[s]}</span><span class="d">${ST[s].d}</span></div>`).join('')}</div>
+    <div class="card">
+      <h3>Вывод</h3>
+      ${summaryText(cl,a)}
+    </div>
+  </section>
+
+  <section class="wrap" style="max-width:none;gap:14px">
+    <span class="secno">/02</span>
+    <h2>Социограмма <em>«мишень»</em></h2>
+    <p class="muted small">В центре — «звёзды», дальше — предпочитаемые, принятые, на внешнем круге — изолированные и отвергаемые. Синяя толстая линия — взаимный выбор, зелёная стрелка — односторонний.</p>
+    <div class="row">
+      ${a.mn?`<label class="check"><input type="checkbox" id="opt-neg" data-act="opt-neg" ${tv.neg?'checked':''}><span>Показать отказы</span></label>`:''}
+      <label class="check"><input type="checkbox" id="opt-mut" data-act="opt-mut" ${tv.mut?'checked':''}><span>Только взаимные выборы</span></label>
+    </div>
+    <div class="socio">${sociogram(cl,a)}</div>
+    <div class="legend">
+      <span><i style="width:24px;height:3px;background:var(--blue-d)"></i>взаимный выбор</span>
+      <span><i style="width:24px;height:2px;background:var(--sage-d)"></i>выбор →</span>
+      ${a.mn?'<span><i style="width:24px;border-top:2px dashed var(--rose-d)"></i>отказ →</span>':''}
+      ${a.hasG?'<span>▲ мальчик · ● девочка</span>':''}
+      <span>пунктирная обводка — не ответил(а)</span>
+    </div>
+  </section>
+
+  <section class="wrap" style="max-width:none;gap:14px">
+    <span class="secno">/03</span>
+    <h2>Статусы <em>учеников</em></h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Ученик</th><th class="c">Получил выборов</th>${a.mn?'<th class="c">Получил отказов</th>':''}<th class="c">Взаимных</th><th class="c">Сам выбрал</th><th class="c">Индекс статуса</th><th>Статус</th></tr></thead>
+      <tbody>${[...Array(N).keys()].sort((x,y)=>a.P[y]-a.P[x]||a.R[x]-a.R[y]).map(i=>`
+        <tr><td>${nm(cl,i)}${a.answered.includes(i)?'':' <span class="muted small">(не отвечал)</span>'}</td>
+        <td class="c">${a.P[i]}</td>${a.mn?`<td class="c">${a.R[i]||''}</td>`:''}<td class="c">${a.mc[i]||''}</td>
+        <td class="c">${a.answered.includes(i)?a.given[i]:'—'}</td><td class="c">${(a.P[i]/(N-1)).toFixed(2)}</td>
+        <td><span class="st st-${a.status[i]}"><span>${ST[a.status[i]].t}</span></span>${a.status[i]!=='rej'&&a.R[i]>=a.thresholds.tRej?' <span class="st st-rej"><span>есть отказы</span></span>':''}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <p class="muted small">Индекс социометрического статуса = полученные выборы / (N − 1). Пороги для этой таблицы: «звезда» — от ${a.thresholds.tStar}, предпочитаемый — от ${a.thresholds.tPref}, принятый — от 1 выбора${a.mn?`, отвергаемый — от ${a.thresholds.tRej} отказов при отказах больше выборов`:''}.</p>
+    <details class="card" ${tv.mxOpen?'open':''} data-act="mx-toggle">
+      <summary>Социоматрица (кто кого выбрал)</summary>
+      ${matrix(cl,a)}
+    </details>
+  </section>
+
+  <section class="wrap" style="max-width:none;gap:14px">
+    <span class="secno">/04</span>
+    <h2>Группировки <em>в классе</em></h2>
+    ${groupsBlock(cl,a)}
+  </section>
+
+  <section class="wrap" style="max-width:none;gap:14px">
+    <span class="secno">/05</span>
+    <h2>Рекомендации <em>классному руководителю</em></h2>
+    ${teacherRecs(cl,a)}
+  </section>
+
+  <section class="wrap" style="max-width:none;gap:14px">
+    <span class="secno">/06</span>
+    <h2>Рекомендации <em>родителям</em></h2>
+    ${parentRecs(cl,a)}
+  </section>`;
+}
+
+function summaryText(cl,a){
+  const p=[];
+  const k={hi:'высокий: учеников с благоприятным положением (I и II категории) больше, чем с неблагоприятным',
+           mid:'средний: учеников с благоприятным и неблагоприятным положением примерно поровну',
+           lo:'низкий: учеников с неблагоприятным положением (III и IV категории) больше, чем с благоприятным'};
+  p.push(`Коэффициент благополучия взаимоотношений — ${k[a.kbv]}.`);
+  if(a.cnt.iso+a.cnt.rej===0)p.push('Изолированных и отвергаемых детей нет — у каждого есть хотя бы один выбор.');
+  else p.push(`В IV категории ${a.cnt.iso+a.cnt.rej} ${plural(a.cnt.iso+a.cnt.rej,'ребёнок','ребёнка','детей')} (${a.isoIdx}% класса)${a.isoIdx>20?' — это много, классу нужна системная работа по сплочению':a.isoIdx>10?' — им нужна адресная поддержка':' — немного, но каждому из них нужна поддержка'}.`);
+  const big=a.groups.filter(g=>g.length>=3);
+  if(big.length>=2)p.push(`Класс делится на ${big.length} ${plural(big.length,'группировку','группировки','группировок')} по взаимным выборам.`);
+  else if(big.length===1&&big[0].length>=a.N*.5)p.push('Большинство взаимных выборов объединяет класс в одну большую связанную группу — это хороший знак сплочённости.');
+  if(a.mutualNeg.length)p.push(`Есть ${a.mutualNeg.length} ${plural(a.mutualNeg.length,'пара','пары','пар')} взаимных отказов — возможен открытый конфликт.`);
+  return `<p>${p.join(' ')}</p>`;
+}
+
+function sociogram(cl,a){
+  const N=a.N,W=720,C=360,R={star:0,pref:150,acc:225,iso:300,rej:300};
+  // порядок по кругу — по группировкам, чтобы друзья стояли рядом
+  const gid=Array(N).fill(999);a.groups.forEach((g,x)=>g.forEach(i=>gid[i]=x));
+  const order=[...Array(N).keys()].sort((x,y)=>gid[x]-gid[y]||x-y);
+  const base={};order.forEach((i,x)=>base[i]=x/N*Math.PI*2-Math.PI/2);
+  const pos={};
+  const rings={star:[],pref:[],acc:[],out:[]};
+  order.forEach(i=>{const s=a.status[i];(s==='iso'||s==='rej'?rings.out:rings[s]).push(i)});
+  const place=(arr,r)=>{if(!arr.length)return;if(r===0&&arr.length===1){pos[arr[0]]=[C,C];return}
+    const rr=r===0?Math.min(70,22+arr.length*8):r;const a0=base[arr[0]];
+    arr.forEach((i,x)=>{const t=a0+x/arr.length*Math.PI*2;pos[i]=[C+rr*Math.cos(t),C+rr*Math.sin(t)]})};
+  place(rings.star,0);place(rings.pref,R.pref);place(rings.acc,R.acc);place(rings.out,R.iso);
+  const nr=11;
+  const line=(i,j,cls,arrow)=>{const [x1,y1]=pos[i],[x2,y2]=pos[j];const dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy)||1;
+    const ux=dx/d,uy=dy/d,e=arrow?nr+5:nr;
+    return `<line class="${cls}" x1="${(x1+ux*nr).toFixed(1)}" y1="${(y1+uy*nr).toFixed(1)}" x2="${(x2-ux*e).toFixed(1)}" y2="${(y2-uy*e).toFixed(1)}" ${arrow?`marker-end="url(#${arrow})"`:''}/>`};
+  let edges='';
+  if(tv.neg&&a.mn)for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(a.cn[i][j])edges+=line(i,j,'e-neg','mn');
+  if(!tv.mut)for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(a.cp[i][j]&&!a.cp[j][i])edges+=line(i,j,'e-pos','mp');
+  a.mutual.forEach(([i,j])=>edges+=line(i,j,'e-mut',null));
+  let nodes='';
+  for(let i=0;i<N;i++){const [x,y]=pos[i];const g=cl.students[i].g;const c=`node n-${a.status[i]}${a.answered.includes(i)?'':' noans'}`;
+    let shape;
+    if(g==='м')shape=`<polygon class="${c}" points="${x},${y-nr-2} ${x+nr+1},${y+nr-2} ${x-nr-1},${y+nr-2}"/>`;
+    else if(g==='ж')shape=`<circle class="${c}" cx="${x}" cy="${y}" r="${nr}"/>`;
+    else shape=`<rect class="${c}" x="${x-nr+1}" y="${y-nr+1}" width="${2*nr-2}" height="${2*nr-2}" rx="4"/>`;
+    const ang=Math.atan2(y-C,x-C),far=Math.hypot(x-C,y-C)>5;
+    const lx=far?x+Math.cos(ang)*(nr+6):x,ly=far?y+Math.sin(ang)*(nr+6):y+nr+14;
+    const anchor=!far?'middle':Math.cos(ang)>.3?'start':Math.cos(ang)<-.3?'end':'middle';
+    const dy=!far?0:Math.sin(ang)>.3?10:Math.sin(ang)<-.3?-2:4;
+    nodes+=`<g><title>${nm(cl,i)}: выборов ${a.P[i]}${a.mn?', отказов '+a.R[i]:''}</title>${shape}<text x="${lx.toFixed(1)}" y="${(ly+dy).toFixed(1)}" text-anchor="${anchor}" font-size="11.5">${esc(short(cl.students[i].n))}</text></g>`;
+  }
+  const ringC=[[95,'I'],[190,'II'],[262,'III'],[335,'IV']];
+  return `<svg viewBox="-60 -10 ${W+120} ${W+20}" role="img" aria-label="Социограмма класса ${esc(cl.name)}">
+    <defs>
+      <marker id="mp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-pos" d="M0 0L10 5L0 10z"/></marker>
+      <marker id="mn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-neg" d="M0 0L10 5L0 10z"/></marker>
+    </defs>
+    ${ringC.map(([r,t])=>`<circle class="ring" cx="${C}" cy="${C}" r="${r}"/><text class="ringlbl" x="${C+r*Math.cos(-2.4)-4}" y="${C+r*Math.sin(-2.4)+4}" text-anchor="end">${t}</text>`).join('')}
+    ${edges}${nodes}</svg>`;
+}
+
+function matrix(cl,a){
+  const N=a.N;
+  const head=`<tr><th class="name">Кто выбирает ↓ / кого →</th>${[...Array(N).keys()].map(j=>`<th title="${nm(cl,j)}">${j+1}</th>`).join('')}</tr>`;
+  const rows=[...Array(N).keys()].map(i=>`<tr><td class="name">${i+1}. ${esc(short(cl.students[i].n))}</td>${[...Array(N).keys()].map(j=>{
+    if(i===j)return '<td class="self"></td>';
+    const p=a.cp[i][j],n=a.cn[i][j];
+    if(p){const mu=a.cp[j][i];return `<td class="${mu?'m':'p'}">+${p>1?p:''}</td>`}
+    if(n)return `<td class="n">−${n>1?n:''}</td>`;return '<td></td>'}).join('')}</tr>`).join('');
+  const foot=`<tr><td class="name">Выборов получено</td>${a.P.map(x=>`<td>${x}</td>`).join('')}</tr>`+(a.mn?`<tr><td class="name">Отказов получено</td>${a.R.map(x=>`<td>${x||''}</td>`).join('')}</tr>`:'')+`<tr><td class="name">Взаимных</td>${a.mc.map(x=>`<td>${x||''}</td>`).join('')}</tr>`;
+  return `<div class="tablewrap"><table class="mx"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
+  <p class="muted small">Синие клетки — взаимный выбор, зелёные — односторонний, розовые — отказ.</p>`;
+}
+
+function groupsBlock(cl,a){
+  if(!a.groups.length)return `<div class="card"><p>Взаимных выборов нет. Ребята выбирают друг друга, но не отвечают взаимностью — устойчивых дружеских пар пока не сложилось.</p></div>`;
+  const pairs=a.groups.filter(g=>g.length===2),big=a.groups.filter(g=>g.length>=3);
+  const outside=[...Array(a.N).keys()].filter(i=>!a.mc[i]);
+  return `<div class="grid2">
+    ${big.map((g,x)=>{
+      const inside=new Set(g);let ext=0,tot=0;g.forEach(i=>{for(let j=0;j<a.N;j++)if(a.cp[i][j]){tot++;if(!inside.has(j))ext++}});
+      return `<div class="card ${x%2?'blue':'sage'}"><span class="secno">группа ${x+1} · ${g.length} чел.</span><p><b>${list(cl,g)}</b></p>
+      <p class="small muted">${tot?`Выборы за пределы группы: ${Math.round(ext/tot*100)}%. ${ext/tot<.2?'Группа довольно замкнутая.':'Группа открыта для общения с остальными.'}`:''}</p></div>`}).join('')}
+    ${pairs.length?`<div class="card butter"><span class="secno">пары</span><p>${pairs.map(g=>list(cl,g)).join('<br>')}</p><p class="small muted">Взаимная симпатия только друг с другом.</p></div>`:''}
+  </div>
+  ${outside.length?`<p class="small"><b>Нет ни одного взаимного выбора:</b> ${list(cl,outside)}.</p>`:''}`;
+}
+
+function personCard(cl,a,i){
+  const chose=[],choseBy=[];
+  for(let j=0;j<a.N;j++){if(a.cp[i][j])chose.push(j);if(a.cp[j][i])choseBy.push(j)}
+  const s=a.status[i],answered=a.answered.includes(i);
+  let tip='';
+  if(!answered)tip='Не участвовал(а) в опросе — поговорите индивидуально, узнайте, с кем ребёнку хотелось бы общаться.';
+  else if(!chose.length)tip='Сам(а) никого не выбрал(а). Это может говорить о закрытости, обиде на класс или нежелании отвечать — нужна бережная личная беседа.';
+  else tip=`Сам(а) выбрал(а): <b>${list(cl,chose)}</b>. С этими ребятами удобно составить пару или малую группу для совместного дела — так шанс на взаимность выше.`;
+  return `<div class="person"><div class="row" style="justify-content:space-between"><span class="nm">${nm(cl,i)}</span><span class="st st-${s}"><span>${ST[s].t}</span></span></div>
+    <p class="small num">Выборов: ${a.P[i]}${a.mn?` · отказов: ${a.R[i]}`:''}${choseBy.length?` · выбрали: ${list(cl,choseBy)}`:''}</p>
+    <p class="small">${tip}</p></div>`;
+}
+
+function teacherRecs(cl,a){
+  const by=s=>[...Array(a.N).keys()].filter(i=>a.status[i]===s);
+  const iso=by('iso'),rej=by('rej'),star=by('star'),pref=by('pref'),acc=by('acc');
+  const silent=a.answered.filter(i=>a.given[i]===0);
+  const cls=[];
+  if(a.kbv==='lo')cls.push('Благополучие отношений низкое. Запланируйте серию классных часов и коллективных дел на сплочение (2–3 в месяц): совместные проекты, походы, подготовка праздников, где у каждого есть своя роль.');
+  if(a.kbv==='mid')cls.push('Благополучие отношений среднее. Поддерживайте традиции класса и чаще меняйте составы рабочих групп, чтобы ребята узнавали друг друга лучше.');
+  if(a.kbv==='hi')cls.push('Отношения в классе в целом благополучные. Сохраняйте традиции класса и следите, чтобы никто не оставался в стороне.');
+  if(a.recip<30)cls.push('Взаимных выборов мало: симпатии часто остаются без ответа. Помогают работа в постоянных парах на уроках, игры на знакомство и общие дела малыми группами.');
+  const big=a.groups.filter(g=>g.length>=3);
+  if(big.length>=2)cls.push('В классе несколько группировок. Формируйте рабочие группы из ребят разных группировок, давайте им общую цель, избегайте соревнования «группа против группы».');
+  if(a.hasG&&a.mutual.length&&a.cross===0)cls.push('Взаимные выборы есть только внутри своего пола. Для младших подростков это нормально; совместные дела мальчиков и девочек помогут общению.');
+  if(a.isoIdx>20)cls.push('Индекс изолированности выше 20%. Обсудите результаты с педагогом-психологом и составьте план работы с классом.');
+  cls.push('Повторите исследование через 4–6 месяцев и сравните результаты.');
+
+  return `
+  <div class="card"><h3>Работа с классом</h3><ul class="dots">${cls.map(t=>`<li>${t}</li>`).join('')}</ul></div>
+
+  ${rej.length||a.mutualNeg.length?`<div class="card rose"><span class="tag" style="background:var(--card)">в первую очередь</span><h3>Отвергаемые ученики и конфликты</h3>
+    <ul class="dots rose small">
+      <li>Понаблюдайте за ребёнком на переменах, в столовой, в чате класса: нет ли насмешек, прозвищ, бойкота. Это может быть травля.</li>
+      <li>Поговорите с ребёнком наедине, без упоминания опроса: «Как тебе в классе? С кем тебе хорошо?»</li>
+      <li>Обязательно передайте информацию педагогу-психологу школы, обсудите план помощи.</li>
+      <li>Не ставьте ребёнка в пару с теми, кто от него отказался, и не заставляйте «мириться» публично.</li>
+      <li>Найдите и подчеркните перед классом его реальные успехи и умения.</li>
+    </ul>
+    ${rej.length?`<div class="grid2">${rej.map(i=>personCard(cl,a,i)).join('')}</div>`:''}
+    ${a.mutualNeg.length?`<p class="small"><b>Взаимные отказы:</b> ${a.mutualNeg.map(([i,j])=>nm(cl,i)+' — '+nm(cl,j)).join('; ')}. Не сажайте вместе принудительно, понаблюдайте, нет ли открытого конфликта.</p>`:''}
+  </div>`:''}
+
+  ${iso.length?`<div class="card butter"><h3>Изолированные ученики</h3>
+    <ul class="dots small">
+      <li>Давайте поручения, где результат виден всему классу: оформить стенд, подготовить сообщение, отвечать за что-то конкретное.</li>
+      <li>Сажайте в пару или малую группу с теми, кого ребёнок выбрал сам, и с доброжелательными «звёздами».</li>
+      <li>Чаще обращайтесь к ребёнку по имени, отмечайте его вклад вслух.</li>
+      <li>Узнайте о его увлечениях: общий интерес — лучший повод для дружбы (кружок, секция, проект).</li>
+      <li>Если изоляция сочетается с плохим настроением, пропусками, жалобами — направьте к педагогу-психологу.</li>
+    </ul>
+    <div class="grid2">${iso.map(i=>personCard(cl,a,i)).join('')}</div></div>`:''}
+
+  <div class="grid2">
+    ${star.length||pref.length?`<div class="card sage"><h3>«Звёзды» и предпочитаемые</h3>
+      <p class="small"><b>${list(cl,star.concat(pref))}</b></p>
+      <ul class="dots small">
+        <li>Это опора класса. Привлекайте к организации дел, но меняйте роли, чтобы лидерство не закреплялось за одними и теми же.</li>
+        <li>Следите, чтобы их влияние было доброжелательным: популярность иногда используется против слабых.</li>
+        <li>Включайте их в группы с менее заметными ребятами — без объявления, что это «шефство».</li>
+      </ul></div>`:''}
+    ${acc.length?`<div class="card blue"><h3>Принятые</h3>
+      <p class="small"><b>${list(cl,acc)}</b></p>
+      <ul class="dots blue small">
+        <li>Круг общения у ребят небольшой. Помогите его расширить: меняйте составы групп, давайте задания в новых парах.</li>
+        <li>Поддерживайте уже сложившиеся дружеские пары, не разрушайте их без причины.</li>
+      </ul></div>`:''}
+  </div>
+  ${silent.length?`<p class="small"><b>Никого не выбрали:</b> ${list(cl,silent)}. Это может быть закрытость, обида или нежелание отвечать. Стоит бережно поговорить лично.</p>`:''}`;
+}
+
+function parentRecs(cl,a){
+  const lead={lo:'По итогам исследования классу нужна помощь в налаживании отношений, и вклад семьи здесь очень важен.',
+              mid:'Отношения в классе в целом складываются, но есть над чем поработать вместе.',
+              hi:'Отношения в классе в целом благополучные — давайте их сохранять.'}[a.kbv];
+  return `
+  <div class="card">
+    <span class="tag">для родительского собрания · без имён</span>
+    <h3>Как помочь ребёнку дружить</h3>
+    <p class="small">${lead} Рассказывая о результатах, говорите о классе в целом. Статусы и выборы конкретных детей на собрании не обсуждаются.</p>
+    <ul class="dots">
+      <li>Интересуйтесь не только оценками: «С кем ты сегодня общался? Что было интересного на перемене?»</li>
+      <li>Не говорите плохо об одноклассниках и других семьях при ребёнке — дети переносят эти оценки в класс.</li>
+      <li>Приглашайте одноклассников в гости, поддерживайте совместные прогулки, кружки, поездки класса.</li>
+      <li>Учите договариваться: обсуждайте с ребёнком ссоры, помогайте найти слова для примирения.</li>
+      <li>Объясните, что смеяться над другими и объявлять бойкот недопустимо, даже «за компанию».</li>
+      <li>Следите за детским чатом класса: травля часто начинается там.</li>
+      <li>Если ребёнок не хочет идти в школу, часто болеет «по утрам», замкнулся — поговорите с классным руководителем или психологом.</li>
+    </ul>
+  </div>
+  <div class="card blue">
+    <span class="tag" style="background:var(--card)">для личной беседы</span>
+    <h3>Памятка родителям ребёнка, которому сейчас непросто в классе</h3>
+    <p class="small muted">Передаётся лично, в спокойной беседе. Не называйте ребёнка «изолированным» или «отвергнутым» — говорите о том, что ему сейчас не хватает друзей и поддержки.</p>
+    <ul class="dots blue">
+      <li>Выслушайте ребёнка без оценок и упрёков. Фраза «ты сам виноват» закрывает разговор.</li>
+      <li>Не обещайте «разобраться» с обидчиками сами — договоритесь о действиях вместе со школой.</li>
+      <li>Помогите найти занятие, где ребёнок успешен: секция, кружок, творчество. Это поднимает уверенность и даёт новых друзей.</li>
+      <li>Пригласите домой одного одноклассника, к которому ребёнок тянется. Дружба чаще начинается вдвоём.</li>
+      <li>Обсуждайте, как познакомиться, присоединиться к игре, ответить на шутку. Можно проиграть ситуации дома.</li>
+      <li>Следите за настроением, сном, аппетитом. При тревожных признаках обратитесь к педагогу-психологу.</li>
+    </ul>
+  </div>
+  <div class="grid3">
+    <div class="card sage"><span class="k tag" style="background:var(--card)">в школе</span><p><b>Педагог-психолог</b><br>Короткова Ольга Ивановна</p><p class="small num">+7 (3452) 28-00-29<br>8 (3452) 41-58-30<br>8 (3452) 20-72-22<br>school7_tmn@obl72.ru</p></div>
+    <div class="card butter"><span class="tag" style="background:var(--card)">круглосуточно</span><p><b>Детский телефон доверия</b></p><p class="num" style="font-size:20px;font-weight:700">8-800-2000-122</p><p class="small">с мобильного — 124, бесплатно и анонимно</p></div>
+    <div class="card rose"><span class="tag" style="background:var(--card)">для родителей и педагогов</span><p><b>Линия «Школа доверия»</b></p><p class="num" style="font-size:20px;font-weight:700">8-800-707-02-01</p><p class="small">круглосуточно · экстренно — 112</p></div>
+  </div>`;
+}
+
+/* ================= Пример (вымышленные данные) ================= */
+function makeDemo(){
+  const names=[['Алексеев Матвей','м'],['Белова Варвара','ж'],['Васильев Артём','м'],['Григорьева Полина','ж'],['Демидов Тимофей','м'],['Егорова Софья','ж'],
+    ['Жуков Лев','м'],['Зайцева Алиса','ж'],['Ильин Марк','м'],['Козлова Ева','ж'],['Лебедев Иван','м'],['Морозова Вера','ж'],['Никитин Глеб','м'],['Орлова Мила','ж'],
+    ['Павлов Егор','м'],['Романова Ксения','ж'],['Соколов Даниил','м'],['Титова Ульяна','ж'],['Уваров Савва','м'],['Фёдорова Ника','ж'],['Хромов Платон','м'],['Чернова Таисия','ж']];
+  const cl={name:'Пример · 6 «А»',age:'s',k:3,neg:true,students:names.map(([n,g])=>({n,g})),answers:{},demo:true,created:Date.now()};
+  cl.code=classCode(cl);cl.id=hash4(cl.code);
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const grp=[0,1,0,1,0,1,2,1,0,1,2,3,2,3,0,3,2,3,4,1,2,3]; // 4 — «одиночки»
+  const lonely=[18],rejected=20; // Уваров — изолирован, Хромов — отвергаем
+  const N=names.length;
+  for(let i=0;i<N;i++){if(i===5||i===12)continue; // двое не ответили
+    const pick=(w)=>{const out=[];const ws=[...Array(N).keys()].map(j=>j===i?0:w(j));for(let t=0;t<3;t++){const s=ws.reduce((x,y)=>x+y,0);if(!s)break;let r=rnd()*s;let j=0;for(;j<N;j++){r-=ws[j];if(r<=0)break}j=Math.min(j,N-1);out.push(j);ws[j]=0}return out};
+    const fw=j=>lonely.includes(j)?0:j===rejected?0.05:(grp[j]===grp[i]?6:(names[j][1]===names[i][1]?1.2:0.4));
+    const bp=pick(j=>fw(j)*(j===2||j===9?2.2:1));
+    const ep=pick(j=>fw(j)*(j===1||j===14?2:1));
+    const no=j=>bp.includes(j)||ep.includes(j);
+    const bn=pick(j=>no(j)?0:j===rejected?9:(lonely.includes(j)?0.05:(grp[j]!==grp[i]?0.5:0.05))).slice(0,rnd()<.4?1:2);
+    const en=pick(j=>no(j)?0:j===rejected?9:(grp[j]!==grp[i]?0.4:0.05)).slice(0,rnd()<.5?1:2);
+    cl.answers[i]=[bp,ep,bn,en];
+  }
+  return cl;
+}
+
+/* ================= Отчёт в файл ================= */
+function reportFile(cl){
+  const css=document.querySelector('style').textContent;
+  const el=document.getElementById('report');
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Социометрия · ${esc(cl.name)}</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Manrope:wght@400;500;600;700&display=swap">
+  <style>${css} details>*{display:block} body{padding:24px}</style></head><body><div class="wrap">
+  <header class="top"><div class="school"><b>МАОУ СОШ № 7</b><span>г. Тюмень · психологическая служба</span></div></header>
+  <h1>Социометрия · ${esc(cl.name)}</h1><p class="muted">Отчёт сформирован ${new Date().toLocaleDateString('ru-RU')}. Конфиденциально, только для педагога.</p>
+  ${el?el.innerHTML.replace(/<details([^>]*)>/g,'<details$1 open>'):''}
+  <footer><span>Подготовила: Короткова О. И., педагог-психолог</span></footer></div></body></html>`;
+}
+
+/* ================= Действия ================= */
+const ACT={
+  'stu-code'(){const v=document.getElementById('cls-in').value;const c=parseClassCode(v);
+    if(!c){stu.err='Код не распознан. Скопируй его целиком — он начинается с CLS1- — и вставь ещё раз.';render();return}
+    stu={step:'who',cls:c,kiosk:false};render()},
+  'stu-self'(b){stu.self=+b.dataset.i;stu.step='intro';stu.ans=qList(stu.cls).map(()=>[]);stu.qi=0;render();scrollTo(0,0)},
+  'stu-back-who'(){stu.step='who';render()},
+  'stu-start'(){stu.step='q';stu.qi=0;render();scrollTo(0,0)},
+  'stu-pick'(b){const j=+b.dataset.i,sel=stu.ans[stu.qi];const x=sel.indexOf(j);if(x>=0)sel.splice(x,1);else if(sel.length<stu.cls.k)sel.push(j);render()},
+  'stu-prev'(){if(stu.qi>0)stu.qi--;else stu.step='intro';render()},
+  'stu-next'(){const n=qList(stu.cls).length;if(stu.qi<n-1){stu.qi++;render();scrollTo(0,0);return}
+    if(stu.kiosk){const cl=getClass(stu.cls.id);cl.answers[stu.self]=stu.ans.map(a=>a.slice());save()}
+    else stu.code=answerCode(stu.cls.id,stu.self,stu.ans);
+    stu.step='done';render();scrollTo(0,0)},
+  'stu-restart'(){stu.step='q';stu.qi=0;render()},
+  'copy-ans'(b){copy(stu.code,b,document.getElementById('ans-code'))},
+  'kiosk'(){const cl=getClass(view.id);stu={step:'who',cls:parseClassCode(cl.code),kiosk:true,back:cl.id};stu.cls.id=cl.id;go('student')},
+  'kiosk-next'(){stu.step='who';stu.self=null;render();scrollTo(0,0)},
+  'kiosk-end'(){const id=stu.back;stu=null;tv.tab='collect';tv.importMsg=null;go('class',{id})},
+  'new-class'(){form=null;go('new')},
+  'to-teacher'(){tv.confirm=null;go('teacher')},
+  'create'(){readForm();const st=parseList(form.list);
+    if(!form.name){form.err='Укажите класс, например «7 Б».';render();return}
+    if(st.length<3){form.err='В списке должно быть хотя бы 3 ученика.';render();return}
+    if(st.length>45){form.err='Не больше 45 учеников в одном классе.';render();return}
+    const seen=new Set(),dup=st.find(s=>{const k=s.n.toLowerCase();if(seen.has(k))return true;seen.add(k)});
+    if(dup){form.err=`«${dup.n}» встречается дважды. Добавьте первую букву фамилии или отчество, чтобы различать.`;render();return}
+    const cl={name:form.name.replace(/\|/g,'/'),age:form.age,k:form.k,neg:form.neg,students:st,answers:{},created:Date.now()};
+    cl.code=classCode(cl);cl.id=hash4(cl.code);
+    if(getClass(cl.id)){form.err='Такой класс уже есть в списке.';render();return}
+    store.classes.unshift(cl);save();form=null;tv={tab:'share',crit:'all',neg:false,mut:false,confirm:null,importMsg:null};go('class',{id:cl.id})},
+  'demo'(){const cl=makeDemo();if(!getClass(cl.id)){store.classes.push(cl);save()}tv={tab:'results',crit:'all',neg:false,mut:false,confirm:null,importMsg:null};go('class',{id:cl.id})},
+  'open-class'(b){tv={tab:Object.keys(getClass(b.dataset.id).answers).length?'results':'share',crit:'all',neg:false,mut:false,confirm:null,importMsg:null};go('class',{id:b.dataset.id})},
+  'tab'(b){tv.tab=b.dataset.tab;tv.confirm=null;tv.importMsg=null;render()},
+  'crit'(b){tv.crit=b.dataset.c;render()},
+  'opt-neg'(b){tv.neg=b.checked;render()},
+  'opt-mut'(b){tv.mut=b.checked;render()},
+  'copy-invite'(b){copy(inviteText(getClass(view.id)),b,document.getElementById('invite'))},
+  'copy-code'(b){copy(getClass(view.id).code,b,document.getElementById('invite'))},
+  'import'(){const cl=getClass(view.id);tv.importMsg=importAnswers(cl,document.getElementById('codes-in').value);save();render()},
+  'del-ans'(b){const i=b.dataset.i;if(tv.confirm!=='a'+i){tv.confirm='a'+i;render();return}
+    delete getClass(view.id).answers[i];tv.confirm=null;save();render()},
+  'copy-backup'(b){copy(JSON.stringify({v:1,cls:getClass(view.id)}),b,document.getElementById('backup'))},
+  'dl-backup'(b){const cl=getClass(view.id);saveFile(`Социометрия_${cl.name.replace(/[^\wА-Яа-яЁё]+/g,'_')}.json`,JSON.stringify({v:1,cls:cl}),b)},
+  'dl-report'(b){const cl=getClass(view.id);saveFile(`Социометрия_${cl.name.replace(/[^\wА-Яа-яЁё]+/g,'_')}.html`,reportFile(cl),b)},
+  'del-class'(){if(tv.confirm!=='delclass'){tv.confirm='delclass';render();return}
+    store.classes=store.classes.filter(c=>c.id!==view.id);save();tv.confirm=null;go('teacher')},
+  'restore'(){const t=document.getElementById('restore-in').value;doRestore(t)}
+};
+function doRestore(t){
+  try{const o=JSON.parse(t);const cl=o&&o.cls;
+    if(!cl||!Array.isArray(cl.students)||!cl.code||typeof cl.answers!=='object')throw 0;
+    const chkd=parseClassCode(cl.code);if(!chkd)throw 0;cl.id=chkd.id;
+    const ex=getClass(cl.id);if(ex)Object.assign(ex.answers,cl.answers);else store.classes.unshift(cl);
+    save();restoreMsg={ok:true,t:`Класс «${cl.name}» восстановлен.`};
+  }catch(e){restoreMsg={ok:false,t:'Не удалось прочитать резервную копию. Вставьте текст целиком, от { до }.'}}
+  render();
+}
+app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT'||b.tagName==='DETAILS')return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
+app.addEventListener('change',e=>{const b=e.target;if(b.tagName==='INPUT'&&b.type==='checkbox'&&b.dataset.act&&ACT[b.dataset.act])ACT[b.dataset.act](b);
+  if(b.id==='restore-file'&&b.files[0]){const r=new FileReader();r.onload=()=>doRestore(String(r.result));r.readAsText(b.files[0])}});
+app.addEventListener('toggle',e=>{if(e.target.dataset&&e.target.dataset.act==='mx-toggle')tv.mxOpen=e.target.open},true);
+
+route();
+})();
+</script>
+
+</body>
+</html>
