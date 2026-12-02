@@ -572,9 +572,9 @@ function renderNew(){
     <h2>Список <em>класса</em></h2>
     <div class="grid2">
       <label class="f" for="f-name">Класс<input type="text" id="f-name" value="${esc(f.name)}" placeholder="7 «Б»" maxlength="30"></label>
-      <label class="f" for="f-age">Возраст<select id="f-age"><option value="s" ${f.age==='s'?'selected':''}>5–11 класс</option><option value="j" ${f.age==='j'?'selected':''}>1–4 класс (вопросы проще)</option></select></label>
+      <label class="f" for="f-age">Возраст<select id="f-age"><option value="s" ${f.age==='s'?'selected':''}>2–11 класс</option><option value="j" ${f.age==='j'?'selected':''}>2–4 класс (вопросы проще)</option></select></label>
       <label class="f" for="f-k">Сколько выборов в каждом вопросе<select id="f-k">${[1,2,3,4,5].map(n=>`<option ${+f.k===n?'selected':''}>${n}</option>`).join('')}</select><small>Классический вариант — 3 выбора.</small></label>
-      <div class="f"><span>Вопросы об отказах</span><label class="check"><input type="checkbox" id="f-neg" ${f.neg?'checked':''}><span>Включить вопросы «с кем не хотел бы…». Дают полную картину, но требуют бережности. В 1–4 классах лучше выключить.</span></label></div>
+      <div class="f"><span>Вопросы об отказах</span><label class="check"><input type="checkbox" id="f-neg" ${f.neg?'checked':''}><span>Включить вопросы «с кем не хотел бы…». Дают полную картину, но требуют бережности. В 2–4 классах лучше выключить.</span></label></div>
     </div>
     <label class="f" for="f-list">Ученики — каждый с новой строки
       <small>Фамилия и имя (например «Иванов Пётр»). Чтобы на социограмме были видны мальчики и девочки, допишите через запятую «м» или «ж».</small>
