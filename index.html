@@ -191,6 +191,8 @@ ul.dots.blue li::before{background:var(--blue-d)}
 .classcard{cursor:pointer;text-align:left;font:inherit;color:inherit}
 .classcard:hover{border-color:var(--soft)}
 details summary{cursor:pointer;font-weight:700}
+tr.classrow{cursor:pointer}
+tr.classrow:hover td{background:var(--bg)}
 footer{font-size:13px;color:var(--soft);display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px}
 footer .logo{width:26px;height:26px}
 @media (max-width:560px){.card{padding:18px}.hero{padding:26px 20px}.top nav{margin-left:0}}
@@ -249,7 +251,7 @@ const ST_ORDER=['star','pref','acc','iso','rej'];
 
 /* ================= Кодирование ================= */
 const A='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-const CH=' \n|абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-«»"()№/\'!?:;_+';
+const CH=' \n|абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-«»"()№/\'!?:;_+{}[]';
 function encStr(s){const b=[];for(let i=0;i<s.length;i++){const k=CH.indexOf(s[i]);if(k>=0)b.push(k);else{const c=s.charCodeAt(i);b.push(255,c>>8,c&255)}}return b}
 function decStr(b){let s='';for(let i=0;i<b.length;i++){if(b[i]===255){s+=String.fromCharCode((b[i+1]<<8)|b[i+2]);i+=2}else{if(b[i]>=CH.length)throw 0;s+=CH[b[i]]}}return s}
 function b64u(bytes){let s='';bytes.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
@@ -313,10 +315,56 @@ const getClass=id=>store.classes.find(c=>c.id===id);
 /* ================= Скачивание (если доступно) ================= */
 let dl=null;
 try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dl=d;render()}).catch(()=>{})}catch(e){}
-async function saveFile(filename,data,btn){
-  if(!dl)return;
-  try{await dl.save({filename,data});flash(btn,'Сохранено')}
-  catch(e){flash(btn,e&&e.code==='declined'?'Отменено':'Не получилось')}
+const canBlob=/github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)||location.protocol==='file:';
+const canSave=()=>!!dl||canBlob;
+async function saveFile(filename,data,btn,mime){
+  if(dl){
+    try{await dl.save({filename,data});flash(btn,'Сохранено')}
+    catch(e){flash(btn,e&&e.code==='declined'?'Отменено':'Не получилось')}
+    return;
+  }
+  if(!canBlob)return;
+  try{const u=URL.createObjectURL(new Blob([data],{type:(mime||'text/plain')+';charset=utf-8'}));
+    const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),3000);flash(btn,'Файл сохранён')}catch(e){flash(btn,'Не получилось')}
+}
+const fileName=(cl,ext)=>`Социометрия_${cl.name.replace(/[^\wА-Яа-яЁё]+/g,'_')}.${ext}`;
+
+/* ================= Пакет данных для психолога ================= */
+function packCode(cl){
+  const o={n:cl.name,t:cl.teacher||'',c:cl.code,a:cl.answers,d:cl.created||0,s:Date.now()};
+  return 'SOCPACK1-'+b64u(encStr(JSON.stringify(o)))+'~';
+}
+function packText(cl){
+  return `Социометрия · ${cl.name}${cl.teacher?' · кл. руководитель '+cl.teacher:''}
+Ответили ${Object.keys(cl.answers).length} из ${cl.students.length}. Данные для педагога-психолога
+(вставить на странице опроса: «Я классный руководитель» → «Загрузить данные классов»):
+${packCode(cl)}`;
+}
+function mergeClass(cl,inc){
+  const ex=getClass(cl.id);
+  if(ex){Object.assign(ex.answers,inc.answers||{});if(inc.teacher)ex.teacher=inc.teacher;if(inc.receivedAt)ex.receivedAt=inc.receivedAt;return 'upd'}
+  store.classes.unshift(cl);return 'add';
+}
+function importPacks(text){
+  const r={add:0,upd:0,bad:0,names:[]};
+  const flat=String(text||'').replace(/\s+/g,'');
+  const re=/SOCPACK1-([A-Za-z0-9_-]+)~/g;let m;
+  while((m=re.exec(flat))){
+    try{const o=JSON.parse(decStr(unb64u(m[1])));const c=parseClassCode(o.c);if(!c||typeof o.a!=='object')throw 0;
+      const N=c.students.length,nq=qList(c).length,ans={};
+      Object.keys(o.a).forEach(k=>{const i=+k,v=o.a[k];if(i>=0&&i<N&&Array.isArray(v)&&v.length===nq&&v.every(x=>Array.isArray(x)&&x.every(j=>Number.isInteger(j)&&j>=0&&j<N&&j!==i)))ans[i]=v});
+      const cl={id:c.id,code:c.code,name:c.name,age:c.age,k:c.k,neg:c.neg,students:c.students,answers:ans,
+        teacher:String(o.t||'').slice(0,60),created:+o.d||Date.now(),receivedAt:+o.s||Date.now()};
+      r[mergeClass(cl,cl)]++;r.names.push(c.name);
+    }catch(e){r.bad++}
+  }
+  // старые резервные копии в формате JSON
+  if(!r.add&&!r.upd&&/^\s*\{/.test(text)){
+    try{const o=JSON.parse(text);const cl=o&&o.cls;const c=cl&&parseClassCode(cl.code);
+      if(c&&Array.isArray(cl.students)&&typeof cl.answers==='object'){cl.id=c.id;r[mergeClass(cl,cl)]++;r.names.push(cl.name)}else r.bad++}catch(e){r.bad++}
+  }
+  return r;
 }
 function flash(btn,text){if(!btn)return;const o=btn.textContent;btn.textContent=text;setTimeout(()=>{btn.textContent=o},1800)}
 async function copy(text,btn,area){
@@ -528,7 +576,8 @@ function renderTeacher(){
       <button class="card classcard" data-act="open-class" data-id="${c.id}">
         ${c.demo?'<span class="tag" style="background:var(--rose)">Пример</span>':''}
         <h3>${esc(c.name)}</h3>
-        <span class="muted small num">${c.students.length} ${plural(c.students.length,'ученик','ученика','учеников')} · ответили ${n}</span>
+        ${c.teacher?`<span class="small">${esc(c.teacher)}</span>`:''}
+        <span class="muted small num">${c.students.length} ${plural(c.students.length,'ученик','ученика','учеников')} · ответили ${n}${c.receivedAt?' · получено '+new Date(c.receivedAt).toLocaleDateString('ru-RU'):''}</span>
         <div class="progress"><i style="width:${n/c.students.length*100}%"></i></div>
       </button>`}).join('')}</div>`
       :`<p class="muted">Здесь пока нет классов. Создайте первый — или посмотрите, как выглядит готовый отчёт, на примере.</p>`}
@@ -536,16 +585,35 @@ function renderTeacher(){
       <button class="btn primary" data-act="new-class">Новый класс</button>
       ${cls.some(c=>c.demo)?'':'<button class="btn ghost" data-act="demo">Посмотреть на примере</button>'}
     </div>
-    <p class="muted small">Данные хранятся только в этом браузере на этом устройстве. Чтобы перенести класс на другой компьютер, используйте вкладку «Резервная копия».</p>
+    <p class="muted small">Данные хранятся только в этом браузере на этом устройстве. Чтобы перенести класс на другой компьютер или передать психологу, откройте класс → «Отправить психологу».</p>
   </div>
-  <details class="card">
-    <summary>Восстановить класс из резервной копии</summary>
-    <label class="f" for="restore-in">Вставьте текст резервной копии<textarea id="restore-in" class="code" placeholder='{"v":1, …}'></textarea></label>
-    <label class="f">…или выберите файл .json<input type="file" id="restore-file" accept=".json,application/json"></label>
+  ${schoolSummary()}
+  <details class="card" ${restoreMsg?'open':''}>
+    <summary>Загрузить данные классов (для педагога-психолога)</summary>
+    <p class="small muted">Вставьте сюда всё, что прислали классные руководители: можно сразу несколько сообщений или всю переписку. Программа найдёт данные каждого класса. Если класс уже есть, ответы обновятся. Так же восстанавливается резервная копия.</p>
+    <label class="f" for="restore-in">Сообщения классных руководителей<textarea id="restore-in" class="code" placeholder="Социометрия · 7 «Б» … SOCPACK1-…~"></textarea></label>
+    <label class="f">…или выберите файлы (.txt, можно несколько сразу)<input type="file" id="restore-file" accept=".txt,.json,text/plain,application/json" multiple></label>
     ${restoreMsg?`<div class="msg ${restoreMsg.ok?'ok':'err'}">${esc(restoreMsg.t)}</div>`:''}
-    <div class="row"><button class="btn" data-act="restore">Восстановить</button></div>
+    <div class="row"><button class="btn primary" data-act="restore">Загрузить</button></div>
   </details>
   ${methodCard()}`;
+}
+
+function schoolSummary(){
+  const cls=store.classes.filter(c=>!c.demo&&Object.keys(c.answers).length>=2);
+  if(cls.length<2)return '';
+  const lv={hi:['высокое','hi'],mid:['среднее','mid'],lo:['низкое','lo']};
+  const rows=cls.map(c=>{const a=analyze(c,'all');const iv=a.isoIdx<=10?'hi':a.isoIdx<=20?'mid':'lo';
+    return `<tr class="classrow" data-act="open-class" data-id="${c.id}" tabindex="0"><td><b>${esc(c.name)}</b>${c.teacher?`<br><span class="muted small">${esc(c.teacher)}</span>`:''}</td>
+    <td class="c">${a.responded}/${a.N}</td><td><span class="lvl ${lv[a.kbv][1]}">${lv[a.kbv][0]}</span></td>
+    <td class="c"><span class="lvl ${iv}">${a.isoIdx}%</span></td><td class="c">${a.cnt.iso||''}</td><td class="c">${a.mn?(a.cnt.rej||''):'—'}</td>
+    <td class="small muted">${c.receivedAt?new Date(c.receivedAt).toLocaleDateString('ru-RU'):'—'}</td></tr>`}).join('');
+  return `<div class="card">
+    <span class="tag">для педагога-психолога</span>
+    <h2>Сводка <em>по школе</em></h2>
+    <p class="small muted">Все классы с результатами (оба критерия вместе). Нажмите на класс, чтобы открыть отчёт.</p>
+    <div class="tablewrap"><table><thead><tr><th>Класс</th><th class="c">Ответили</th><th>Благополучие отношений</th><th class="c">Изолированность</th><th class="c">Изолированные</th><th class="c">Отвергаемые</th><th>Данные от</th></tr></thead><tbody>${rows}</tbody></table></div>
+  </div>`;
 }
 
 function methodCard(){return `
@@ -565,13 +633,14 @@ function methodCard(){return `
   </details>`}
 
 function renderNew(){
-  const f=form||{name:'',age:'s',k:3,neg:true,list:''};
+  const f=form||{name:'',teacher:'',age:'s',k:3,neg:true,list:''};
   return `
   <div class="card">
     <span class="tag">Новый класс</span>
     <h2>Список <em>класса</em></h2>
     <div class="grid2">
-      <label class="f" for="f-name">Класс<input type="text" id="f-name" value="${esc(f.name)}" placeholder="7 «Б»" maxlength="30"></label>
+      <label class="f" for="f-name">Класс<input type="text" id="f-name" value="${esc(f.name)}" placeholder="7 «Б»" maxlength="40"></label>
+      <label class="f" for="f-teacher">Классный руководитель<input type="text" id="f-teacher" value="${esc(f.teacher||'')}" placeholder="Иванова М. П." maxlength="60"></label>
       <label class="f" for="f-age">Возраст<select id="f-age"><option value="s" ${f.age==='s'?'selected':''}>2–11 класс</option><option value="j" ${f.age==='j'?'selected':''}>2–4 класс (вопросы проще)</option></select></label>
       <label class="f" for="f-k">Сколько выборов в каждом вопросе<select id="f-k">${[1,2,3,4,5].map(n=>`<option ${+f.k===n?'selected':''}>${n}</option>`).join('')}</select><small>Классический вариант — 3 выбора.</small></label>
       <div class="f"><span>Вопросы об отказах</span><label class="check"><input type="checkbox" id="f-neg" ${f.neg?'checked':''}><span>Включить вопросы «с кем не хотел бы…». Дают полную картину, но требуют бережности. В 2–4 классах лучше выключить.</span></label></div>
@@ -586,7 +655,7 @@ function renderNew(){
 }
 
 function readForm(){
-  form={name:document.getElementById('f-name').value.trim(),age:document.getElementById('f-age').value,
+  form={name:document.getElementById('f-name').value.trim(),teacher:document.getElementById('f-teacher').value.trim().slice(0,60),age:document.getElementById('f-age').value,
     k:+document.getElementById('f-k').value,neg:document.getElementById('f-neg').checked,list:document.getElementById('f-list').value};
 }
 function parseList(txt){
@@ -601,7 +670,7 @@ function parseList(txt){
 function renderClass(){
   const cl=getClass(view.id);if(!cl){view={name:'teacher'};return renderTeacher()}
   const n=Object.keys(cl.answers).length,N=cl.students.length;
-  const tabs=[['share','1. Раздать'],['collect',`2. Собрать ответы · ${n}/${N}`],['results','3. Результаты'],['file','Резервная копия']];
+  const tabs=[['share','1. Раздать'],['collect',`2. Собрать ответы · ${n}/${N}`],['results','3. Результаты'],['file','4. Отправить психологу']];
   let body='';
   if(tv.tab==='share')body=tabShare(cl);
   else if(tv.tab==='collect')body=tabCollect(cl);
@@ -611,7 +680,9 @@ function renderClass(){
   <div class="row"><button class="btn ghost small" data-act="to-teacher">← Все классы</button></div>
   <div class="row" style="justify-content:space-between;align-items:flex-end">
     <div><h1 style="font-size:clamp(36px,6vw,52px)">${esc(cl.name)}</h1>
+    ${cl.teacher?`<p class="small">Классный руководитель: ${esc(cl.teacher)}</p>`:''}
     <p class="muted small num">${N} ${plural(N,'ученик','ученика','учеников')} · до ${cl.k} ${plural(cl.k,'выбора','выборов','выборов')} в вопросе · ${cl.neg?'с вопросами об отказах':'только положительные выборы'}${cl.demo?' · <b>пример с вымышленными данными</b>':''}</p></div>
+    ${cl.demo?'':'<button class="btn ghost small" data-act="repeat">Повторить опрос с этим списком</button>'}
   </div>
   <nav class="tabs">${tabs.map(([id,t])=>`<button class="tab ${tv.tab===id?'on':''}" data-act="tab" data-tab="${id}">${t}</button>`).join('')}</nav>
   ${body}`;
@@ -680,18 +751,24 @@ function tabCollect(cl){
 }
 
 function tabFile(cl){
-  const json=JSON.stringify({v:1,cls:cl});
-  const conf=tv.confirm==='delclass';
+  const conf=tv.confirm==='delclass';const n=Object.keys(cl.answers).length;
   return `
-  <div class="card">
-    <h3>Резервная копия класса</h3>
-    <p class="small muted">Сохраните этот текст (например, в заметки или письмо себе), чтобы открыть класс на другом компьютере: «Мои классы» → «Восстановить класс из резервной копии».</p>
-    <div class="codebox" id="backup">${esc(json)}</div>
-    <div class="row"><button class="btn primary" data-act="copy-backup">Скопировать</button>${dl?'<button class="btn ghost" data-act="dl-backup">Скачать файл .json</button>':''}</div>
+  <div class="card blue">
+    <span class="secno">/01</span>
+    <h3>Отправить данные педагогу-психологу</h3>
+    ${n<Math.ceil(cl.students.length*.8)?`<div class="msg warn">Пока ответили ${n} из ${cl.students.length}. Можно отправить и сейчас, а когда ответят остальные — отправить ещё раз: данные у психолога обновятся.</div>`:''}
+    <label class="f" for="t-teacher">Ваше ФИО (увидит психолог)<input type="text" id="t-teacher" value="${esc(cl.teacher||'')}" placeholder="Иванова М. П." maxlength="60"></label>
+    <p class="small">Скопируйте сообщение${canSave()?' или скачайте файл':''} и отправьте психологу <b>Коротковой Ольге Ивановне</b> лично: в мессенджере или по почте. Не пересылайте в общие чаты — там ответы детей.</p>
+    <div class="codebox" id="pack" style="user-select:text">${esc(packText(cl))}</div>
+    <div class="row"><button class="btn primary" data-act="copy-pack">Скопировать сообщение</button>${canSave()?'<button class="btn ghost" data-act="dl-pack">Скачать файл .txt</button>':''}</div>
+  </div>
+  <div class="note">
+    <span class="hand">Это же — резервная копия</span>
+    <p class="small">Сохраните это сообщение себе (например, в «Избранное» мессенджера). Чтобы открыть класс на другом компьютере: «Я классный руководитель» → «Загрузить данные классов».</p>
   </div>
   <div class="card rose">
     <h3>Удалить класс</h3>
-    <p class="small">Класс и все ответы будут удалены из этого браузера. Восстановить можно только из резервной копии.</p>
+    <p class="small">Класс и все ответы будут удалены из этого браузера. Восстановить можно только из сохранённого сообщения.</p>
     <div class="row"><button class="btn danger" data-act="del-class">${conf?'Нажмите ещё раз, чтобы удалить':'Удалить класс'}</button></div>
   </div>`;
 }
@@ -704,7 +781,7 @@ function tabResults(cl){
   return `
   <div class="row" style="justify-content:space-between">
     <div class="seg" role="group" aria-label="Критерий">${['all','b','e'].map(c=>`<button class="${tv.crit===c?'on':''}" data-act="crit" data-c="${c}">${CRIT[c]}</button>`).join('')}</div>
-    ${dl?'<button class="btn ghost small" data-act="dl-report">Скачать отчёт (.html)</button>':''}
+    ${canSave()?'<button class="btn ghost small" data-act="dl-report">Скачать отчёт (.html)</button>':''}
   </div>
   <div id="report" class="wrap" style="max-width:none">${report(cl,a)}</div>`;
 }
@@ -1048,7 +1125,7 @@ const ACT={
     if(st.length>45){form.err='Не больше 45 учеников в одном классе.';render();return}
     const seen=new Set(),dup=st.find(s=>{const k=s.n.toLowerCase();if(seen.has(k))return true;seen.add(k)});
     if(dup){form.err=`«${dup.n}» встречается дважды. Добавьте первую букву фамилии или отчество, чтобы различать.`;render();return}
-    const cl={name:form.name.replace(/\|/g,'/'),age:form.age,k:form.k,neg:form.neg,students:st,answers:{},created:Date.now()};
+    const cl={name:form.name.replace(/\|/g,'/'),teacher:form.teacher,age:form.age,k:form.k,neg:form.neg,students:st,answers:{},created:Date.now()};
     cl.code=classCode(cl);cl.id=hash4(cl.code);
     if(getClass(cl.id)){form.err='Такой класс уже есть в списке.';render();return}
     store.classes.unshift(cl);save();form=null;tv={tab:'share',crit:'all',neg:false,mut:false,confirm:null,importMsg:null};go('class',{id:cl.id})},
@@ -1063,25 +1140,27 @@ const ACT={
   'import'(){const cl=getClass(view.id);tv.importMsg=importAnswers(cl,document.getElementById('codes-in').value);save();render()},
   'del-ans'(b){const i=b.dataset.i;if(tv.confirm!=='a'+i){tv.confirm='a'+i;render();return}
     delete getClass(view.id).answers[i];tv.confirm=null;save();render()},
-  'copy-backup'(b){copy(JSON.stringify({v:1,cls:getClass(view.id)}),b,document.getElementById('backup'))},
-  'dl-backup'(b){const cl=getClass(view.id);saveFile(`Социометрия_${cl.name.replace(/[^\wА-Яа-яЁё]+/g,'_')}.json`,JSON.stringify({v:1,cls:cl}),b)},
-  'dl-report'(b){const cl=getClass(view.id);saveFile(`Социометрия_${cl.name.replace(/[^\wА-Яа-яЁё]+/g,'_')}.html`,reportFile(cl),b)},
+  'copy-pack'(b){copy(packText(getClass(view.id)),b,document.getElementById('pack'))},
+  'dl-pack'(b){const cl=getClass(view.id);saveFile(fileName(cl,'txt'),packText(cl),b,'text/plain')},
+  'dl-report'(b){const cl=getClass(view.id);saveFile(fileName(cl,'html'),reportFile(cl),b,'text/html')},
+  'repeat'(){const cl=getClass(view.id);
+    form={name:(cl.name+' (повтор)').slice(0,40),teacher:cl.teacher||'',age:cl.age,k:cl.k,neg:cl.neg,
+      list:cl.students.map(st=>st.n+(st.g?', '+st.g:'')).join('\n')};go('new')},
   'del-class'(){if(tv.confirm!=='delclass'){tv.confirm='delclass';render();return}
     store.classes=store.classes.filter(c=>c.id!==view.id);save();tv.confirm=null;go('teacher')},
   'restore'(){const t=document.getElementById('restore-in').value;doRestore(t)}
 };
 function doRestore(t){
-  try{const o=JSON.parse(t);const cl=o&&o.cls;
-    if(!cl||!Array.isArray(cl.students)||!cl.code||typeof cl.answers!=='object')throw 0;
-    const chkd=parseClassCode(cl.code);if(!chkd)throw 0;cl.id=chkd.id;
-    const ex=getClass(cl.id);if(ex)Object.assign(ex.answers,cl.answers);else store.classes.unshift(cl);
-    save();restoreMsg={ok:true,t:`Класс «${cl.name}» восстановлен.`};
-  }catch(e){restoreMsg={ok:false,t:'Не удалось прочитать резервную копию. Вставьте текст целиком, от { до }.'}}
+  const r=importPacks(t);
+  if(r.add||r.upd){save();restoreMsg={ok:true,t:`Готово: ${r.add?'новых классов — '+r.add:''}${r.add&&r.upd?', ':''}${r.upd?'обновлено — '+r.upd:''} (${r.names.join(', ')}).${r.bad?' Не удалось прочитать: '+r.bad+' — попросите прислать сообщение ещё раз целиком.':''}`}}
+  else restoreMsg={ok:false,t:r.bad?'Данные повреждены — скорее всего, сообщение скопировано не целиком. Попросите классного руководителя прислать его ещё раз.':'Данные классов не найдены. Нужен текст, в котором есть SOCPACK1-…~'};
   render();
 }
 app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT'||b.tagName==='DETAILS')return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
 app.addEventListener('change',e=>{const b=e.target;if(b.tagName==='INPUT'&&b.type==='checkbox'&&b.dataset.act&&ACT[b.dataset.act])ACT[b.dataset.act](b);
-  if(b.id==='restore-file'&&b.files[0]){const r=new FileReader();r.onload=()=>doRestore(String(r.result));r.readAsText(b.files[0])}});
+  if(b.id==='restore-file'&&b.files.length){Promise.all([...b.files].map(f=>f.text())).then(ts=>doRestore(ts.join('\n')))}
+  if(b.id==='t-teacher'){const cl=getClass(view.id);if(cl){cl.teacher=b.value.trim().slice(0,60);save();render()}}});
+app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('classrow')){e.preventDefault();e.target.click()}});
 app.addEventListener('toggle',e=>{if(e.target.dataset&&e.target.dataset.act==='mx-toggle')tv.mxOpen=e.target.open},true);
 
 route();
