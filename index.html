@@ -638,7 +638,7 @@ function renderSchool(){
   if(!schoolClasses().length){view={name:'teacher'};return renderTeacher()}
   return `<div class="row noprint" style="justify-content:space-between">
     <button class="btn ghost" data-act="to-teacher">← Кабинет</button>
-    <span class="row">${canPrint?'<button class="btn primary" data-act="print">Распечатать / сохранить PDF</button>':''}${canSave()?'<button class="btn ghost" data-act="dl-school">Скачать (.html)</button>':''}</span>
+    <span class="row">${canPrint?'<button class="btn primary" data-act="print">Распечатать / сохранить PDF</button>':''}${canSave()?'<button class="btn ghost" data-act="dl-word">Скачать для Word</button><button class="btn ghost" data-act="dl-school">Скачать (.html)</button>':''}</span>
   </div>
   <div id="report" class="wrap" style="max-width:none;min-width:0">${schoolBody()}</div>`;
 }
@@ -825,7 +825,7 @@ function tabResults(cl){
   return `
   <div class="row" style="justify-content:space-between">
     <div class="seg" role="group" aria-label="Критерий">${['all','b','e'].map(c=>`<button class="${tv.crit===c?'on':''}" data-act="crit" data-c="${c}">${CRIT[c]}</button>`).join('')}</div>
-    <span class="row">${canPrint?'<button class="btn primary small" data-act="print">Распечатать / PDF</button>':''}${canSave()?'<button class="btn ghost small" data-act="dl-report">Скачать отчёт (.html)</button>':''}</span>
+    <span class="row">${canPrint?'<button class="btn primary small" data-act="print">Распечатать / PDF</button>':''}${canSave()?'<button class="btn ghost small" data-act="dl-word">Скачать для Word</button><button class="btn ghost small" data-act="dl-report">Скачать отчёт (.html)</button>':''}</span>
   </div>
   <div id="report" class="wrap" style="max-width:none">${report(cl,a)}</div>`;
 }
@@ -1142,6 +1142,63 @@ function reportFile(cl){
   <footer><span>Подготовила: Короткова О. И., педагог-психолог</span></footer></div></body></html>`;
 }
 
+/* ================= Отчёт для Word (.doc, MHTML с картинками) ================= */
+const SVGP=['fill','fill-opacity','stroke','stroke-width','stroke-dasharray','stroke-opacity','stroke-linecap','opacity','font-family','font-size','font-weight','font-style','text-anchor','dominant-baseline','display','visibility'];
+function svgToPng(svg){
+  return new Promise(res=>{
+    const bb=svg.getBoundingClientRect(),W=Math.round(bb.width)||600,H=Math.round(bb.height)||600;
+    const c=svg.cloneNode(true),a=[svg,...svg.querySelectorAll('*')],b=[c,...c.querySelectorAll('*')];
+    a.forEach((el,i)=>{const cs=getComputedStyle(el);b[i].setAttribute('style',SVGP.map(k=>k+':'+cs.getPropertyValue(k)).join(';').replace(/"/g,"'"))});
+    c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.setAttribute('width',W);c.setAttribute('height',H);
+    c.style.fontFamily='Arial,sans-serif';
+    const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)],{type:'image/svg+xml;charset=utf-8'}));
+    const img=new Image();
+    img.onload=()=>{const k=2,cv=document.createElement('canvas');cv.width=W*k;cv.height=H*k;const x=cv.getContext('2d');
+      x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.scale(k,k);x.drawImage(img,0,0,W,H);URL.revokeObjectURL(url);
+      res({b64:cv.toDataURL('image/png').split(',')[1],W,H})};
+    img.onerror=()=>{URL.revokeObjectURL(url);res(null)};
+    img.src=url;
+  });
+}
+const b64utf8=t=>{const u=new TextEncoder().encode(t);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+async function wordFile(title){
+  const r=document.documentElement,old=r.getAttribute('data-theme');r.setAttribute('data-theme','light');
+  const src=document.getElementById('report');src.querySelectorAll('details').forEach(d=>d.open=true);
+  const clone=src.cloneNode(true),ss=[...src.querySelectorAll('svg')],cs=[...clone.querySelectorAll('svg')],parts=[];
+  for(let i=0;i<ss.length;i++){
+    const p=await svgToPng(ss[i]);
+    if(!p){cs[i].remove();continue}
+    const w=Math.min(p.W,620),h=Math.round(p.H*w/p.W),loc='file:///C:/socio/img'+i+'.png';
+    parts.push({loc,b64:p.b64});
+    const im=document.createElement('img');im.setAttribute('src',loc);im.setAttribute('width',w);im.setAttribute('height',h);cs[i].replaceWith(im);
+  }
+  old?r.setAttribute('data-theme',old):r.removeAttribute('data-theme');
+  clone.querySelectorAll('button,input,select,textarea,.seg,.noprint,label.check,nav,.tabs').forEach(e=>e.remove());
+  clone.querySelectorAll('summary').forEach(e=>{const h=document.createElement('h3');h.innerHTML=e.innerHTML;e.replaceWith(h)});
+  clone.querySelectorAll('details').forEach(e=>{const d=document.createElement('div');d.innerHTML=e.innerHTML;e.replaceWith(d)});
+  clone.querySelectorAll('.tile').forEach(e=>{const t=document.createElement('table');t.className='tilet';t.innerHTML='<tr><td>'+([...e.childNodes].map(n=>n.nodeType===1?'<p>'+n.outerHTML+'</p>':(n.textContent.trim()?'<p>'+esc(n.textContent.trim())+'</p>':'')).join(''))+'</td></tr>';e.replaceWith(t)});
+  const css=`@page WordSection1{size:21cm 29.7cm;margin:1.8cm 1.6cm} div.WordSection1{page:WordSection1}
+body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#2C3433}
+h1{font-family:'Times New Roman',serif;font-size:18pt;margin:0 0 4pt} h2{font-family:'Times New Roman',serif;font-size:14pt;margin:14pt 0 4pt} h3{font-size:12pt;margin:10pt 0 4pt}
+p{margin:3pt 0} em{color:#5F81A3} .muted,.small{color:#5E6A68;font-size:9.5pt} .secno{color:#5F81A3;font-style:italic;font-size:10pt}
+table{border-collapse:collapse;width:100%;margin:4pt 0} th,td{border:1px solid #BBB;padding:3pt 5pt;font-size:9.5pt;vertical-align:top}
+th{background:#DDE9D5} table.tilet td{border:1px solid #DDD;background:#FBF8F2} .tile .v,.v{font-size:14pt;font-weight:bold}
+.msg{background:#F7ECC6;padding:4pt;border:1px solid #E6D59A} .note{background:#FFFFFF;border:1px solid #DDD;padding:4pt}
+table.mx td,table.mx th{padding:1pt 3pt;text-align:center;font-size:8pt} table.mx td.p{background:#DDE9D5} table.mx td.n{background:#F5E1DC} table.mx td.m{background:#DCE7F1} table.mx td.self{background:#E6E0D3}
+.lvl{font-weight:bold} .classblock{page-break-before:always}`;
+  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head><body><div class="WordSection1">
+<p class="muted">МАОУ СОШ № 7 · г. Тюмень · психологическая служба</p><h1>${esc(title)}</h1>
+<p class="muted">Сформирован ${new Date().toLocaleDateString('ru-RU')}. Конфиденциально, только для педагога.</p>
+${clone.innerHTML}
+<p style="margin-top:16pt">Подготовила: Короткова О. И., педагог-психолог</p></div></body></html>`;
+  const B='----=_NextPart_SOCIO';
+  const wrap=t=>t.replace(/.{1,76}/g,'$&\r\n');
+  return ['MIME-Version: 1.0','Content-Type: multipart/related; boundary="'+B+'"; type="text/html"','',
+    '--'+B,'Content-Type: text/html; charset="utf-8"','Content-Transfer-Encoding: base64','Content-Location: file:///C:/socio/report.htm','',wrap(b64utf8(html)),
+    ...parts.flatMap(p=>['--'+B,'Content-Type: image/png','Content-Transfer-Encoding: base64','Content-Location: '+p.loc,'',wrap(p.b64)]),
+    '--'+B+'--',''].join('\r\n');
+}
+
 /* ================= Действия ================= */
 const ACT={
   'stu-code'(){const v=document.getElementById('cls-in').value;const c=parseClassCode(v);
@@ -1189,6 +1246,10 @@ const ACT={
   'copy-pack'(b){copy(packText(getClass(view.id)),b,document.getElementById('pack'))},
   'dl-pack'(b){const cl=getClass(view.id);saveFile(fileName(cl,'txt'),packText(cl),b,'text/plain')},
   'school-report'(){go('school')},
+  async 'dl-word'(b){const sch=view.name==='school',cl=sch?null:getClass(view.id);
+    const title=sch?'Социометрия · общий отчёт по школе':'Социометрия · '+cl.name;
+    try{const d=await wordFile(title);saveFile(sch?'Социометрия_общий_отчёт_'+new Date().toLocaleDateString('ru-RU').replace(/\./g,'-')+'.doc':fileName(cl,'doc'),d,b,'application/msword')}
+    catch(e){flash(b,'Не получилось')}},
   'print'(){const r=document.documentElement,old=r.getAttribute('data-theme');r.setAttribute('data-theme','light');
     document.querySelectorAll('#app details').forEach(d=>d.open=true);
     const back=()=>{old?r.setAttribute('data-theme',old):r.removeAttribute('data-theme');window.removeEventListener('afterprint',back)};
