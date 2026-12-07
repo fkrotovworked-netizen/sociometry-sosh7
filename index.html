@@ -146,6 +146,7 @@ textarea.code,.codebox{font-family:var(--f-mono);font-size:13px;word-break:break
 .st span{color:var(--ink)}
 
 .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.wrap>*,.card>*,section>*,.grid2>*,.grid3>*{min-width:0} .tablewrap,.socio{min-width:0;max-width:100%} .wrap .wrap{width:100%}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--soft);font-weight:700;background:var(--bg)}
@@ -197,6 +198,16 @@ footer{font-size:13px;color:var(--soft);display:flex;gap:10px;align-items:center
 footer .logo{width:26px;height:26px}
 @media (max-width:560px){.card{padding:18px}.hero{padding:26px 20px}.top nav{margin-left:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.classblock{margin-top:28px}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff!important;font-size:11pt}
+  .top nav,footer,.noprint,.btn,.seg,input[type=checkbox],label.check{display:none!important}
+  .card{border:1px solid #ddd!important;break-inside:auto}
+  details>*{display:block!important} summary{list-style:none}
+  .classblock{break-before:page}
+  table{font-size:9.5pt} tr,svg{break-inside:avoid}
+}
 </style>
 
 <div class="wrap">
@@ -449,7 +460,7 @@ document.querySelectorAll('.top nav a').forEach(a=>a.addEventListener('click',e=
 /* ================= Экраны ================= */
 function render(){
   const v=view.name;
-  app.innerHTML=v==='student'?renderStudent():v==='teacher'?renderTeacher():v==='new'?renderNew():v==='class'?renderClass():renderHome();
+  app.innerHTML=v==='student'?renderStudent():v==='teacher'?renderTeacher():v==='new'?renderNew():v==='class'?renderClass():v==='school'?renderSchool():renderHome();
 }
 
 function renderHome(){
@@ -610,9 +621,30 @@ function renderTeacher(){
   ${methodCard()}`;
 }
 
+const schoolClasses=()=>store.classes.filter(c=>!c.demo&&Object.keys(c.answers).length>=2).sort((x,y)=>x.name.localeCompare(y.name,'ru',{numeric:true}));
+const canPrint=canBlob;
+function schoolBody(){
+  const cls=schoolClasses();
+  const tot=cls.reduce((t,c)=>{const a=analyze(c,'all');t.N+=a.N;t.r+=a.responded;t.iso+=a.cnt.iso||0;t.rej+=a.mn?(a.cnt.rej||0):0;return t},{N:0,r:0,iso:0,rej:0});
+  return `<div class="card">
+    <span class="tag">для педагога-психолога · конфиденциально</span>
+    <h2>Общий отчёт <em>по социометрии</em></h2>
+    <p class="muted small">МАОУ СОШ № 7 · сформирован ${new Date().toLocaleDateString('ru-RU')} · классов: ${cls.length} · опрошено ${tot.r} из ${tot.N} учеников · изолированных: ${tot.iso} · отвергаемых: ${tot.rej}</p>
+    ${schoolSummary().replace(/<span class="tag">[\s\S]*?<\/p>/,'').replace(/<div class="row noprint">[\s\S]*?<\/div>/,'').replace(/^\s*<div class="card">/,'<div>')}
+  </div>
+  ${cls.map(c=>`<section class="classblock"><h2>${esc(c.name)}${c.teacher?` <em>· ${esc(c.teacher)}</em>`:''}</h2>${report(c,analyze(c,'all'))}</section>`).join('')}`;
+}
+function renderSchool(){
+  if(!schoolClasses().length){view={name:'teacher'};return renderTeacher()}
+  return `<div class="row noprint" style="justify-content:space-between">
+    <button class="btn ghost" data-act="to-teacher">← Кабинет</button>
+    <span class="row">${canPrint?'<button class="btn primary" data-act="print">Распечатать / сохранить PDF</button>':''}${canSave()?'<button class="btn ghost" data-act="dl-school">Скачать (.html)</button>':''}</span>
+  </div>
+  <div id="report" class="wrap" style="max-width:none;min-width:0">${schoolBody()}</div>`;
+}
 function schoolSummary(){
-  const cls=store.classes.filter(c=>!c.demo&&Object.keys(c.answers).length>=2);
-  if(cls.length<2)return '';
+  const cls=schoolClasses();
+  if(!cls.length)return '';
   const lv={hi:['высокое','hi'],mid:['среднее','mid'],lo:['низкое','lo']};
   const rows=cls.map(c=>{const a=analyze(c,'all');const iv=a.isoIdx<=10?'hi':a.isoIdx<=20?'mid':'lo';
     return `<tr class="classrow" data-act="open-class" data-id="${c.id}" tabindex="0"><td><b>${esc(c.name)}</b>${c.teacher?`<br><span class="muted small">${esc(c.teacher)}</span>`:''}</td>
@@ -624,6 +656,7 @@ function schoolSummary(){
     <h2>Сводка <em>по школе</em></h2>
     <p class="small muted">Все классы с результатами (оба критерия вместе). Нажмите на класс, чтобы открыть отчёт.</p>
     <div class="tablewrap"><table><thead><tr><th>Класс</th><th class="c">Ответили</th><th>Благополучие отношений</th><th class="c">Изолированность</th><th class="c">Изолированные</th><th class="c">Отвергаемые</th><th>Данные от</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="row noprint"><button class="btn primary" data-act="school-report">Общий отчёт по всем классам</button></div>
   </div>`;
 }
 
@@ -792,7 +825,7 @@ function tabResults(cl){
   return `
   <div class="row" style="justify-content:space-between">
     <div class="seg" role="group" aria-label="Критерий">${['all','b','e'].map(c=>`<button class="${tv.crit===c?'on':''}" data-act="crit" data-c="${c}">${CRIT[c]}</button>`).join('')}</div>
-    ${canSave()?'<button class="btn ghost small" data-act="dl-report">Скачать отчёт (.html)</button>':''}
+    <span class="row">${canPrint?'<button class="btn primary small" data-act="print">Распечатать / PDF</button>':''}${canSave()?'<button class="btn ghost small" data-act="dl-report">Скачать отчёт (.html)</button>':''}</span>
   </div>
   <div id="report" class="wrap" style="max-width:none">${report(cl,a)}</div>`;
 }
@@ -1155,6 +1188,12 @@ const ACT={
   'dl-all'(b){saveFile('Социометрия_все_классы_'+new Date().toLocaleDateString('ru-RU').replace(/\./g,'-')+'.txt',allPacksText(),b,'text/plain')},
   'copy-pack'(b){copy(packText(getClass(view.id)),b,document.getElementById('pack'))},
   'dl-pack'(b){const cl=getClass(view.id);saveFile(fileName(cl,'txt'),packText(cl),b,'text/plain')},
+  'school-report'(){go('school')},
+  'print'(){const r=document.documentElement,old=r.getAttribute('data-theme');r.setAttribute('data-theme','light');
+    document.querySelectorAll('#app details').forEach(d=>d.open=true);
+    const back=()=>{old?r.setAttribute('data-theme',old):r.removeAttribute('data-theme');window.removeEventListener('afterprint',back)};
+    window.addEventListener('afterprint',back);setTimeout(()=>{try{window.print()}catch(e){back()}},50)},
+  'dl-school'(b){saveFile('Социометрия_общий_отчёт_'+new Date().toLocaleDateString('ru-RU').replace(/\./g,'-')+'.html',reportFile({name:'общий отчёт по школе'}),b,'text/html')},
   'dl-report'(b){const cl=getClass(view.id);saveFile(fileName(cl,'html'),reportFile(cl),b,'text/html')},
   'repeat'(){const cl=getClass(view.id);
     form={name:(cl.name+' (повтор)').slice(0,40),teacher:cl.teacher||'',age:cl.age,k:cl.k,neg:cl.neg,
