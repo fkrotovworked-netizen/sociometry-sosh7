@@ -341,6 +341,10 @@ function packText(cl){
 (вставить на странице опроса: «Я классный руководитель» → «Загрузить данные классов»):
 ${packCode(cl)}`;
 }
+function allPacksText(){
+  const cls=store.classes.filter(c=>!c.demo);
+  return `Социометрия · все классы (${cls.length}) · ${new Date().toLocaleDateString('ru-RU')}\n\n`+cls.map(packText).join('\n\n');
+}
 function mergeClass(cl,inc){
   const ex=getClass(cl.id);
   if(ex){Object.assign(ex.answers,inc.answers||{});if(inc.teacher)ex.teacher=inc.teacher;if(inc.receivedAt)ex.receivedAt=inc.receivedAt;return 'upd'}
@@ -588,6 +592,12 @@ function renderTeacher(){
     <p class="muted small">Данные хранятся только в этом браузере на этом устройстве. Чтобы перенести класс на другой компьютер или передать психологу, откройте класс → «Отправить психологу».</p>
   </div>
   ${schoolSummary()}
+  ${cls.filter(c=>!c.demo).length?`<details class="card">
+    <summary>Перенести все классы на другое устройство (телефон ↔ компьютер)</summary>
+    <p class="small muted">Сайт хранит данные только в этом браузере, поэтому на другом телефоне или компьютере их сначала не видно. Чтобы перенести <b>все классы сразу</b>: скопируйте сообщение (или скачайте файл) и отправьте его себе — например, в «Избранное» мессенджера или на почту. На другом устройстве откройте эту же ссылку → «Я классный руководитель» → «Загрузить данные классов» → вставьте сообщение (или выберите файл) → «Загрузить». Повторяйте, когда добавятся новые классы: уже загруженные просто обновятся.</p>
+    <div class="row"><button class="btn primary" data-act="copy-all">Скопировать все классы (${cls.filter(c=>!c.demo).length})</button>${canSave()?'<button class="btn ghost" data-act="dl-all">Скачать файл .txt</button>':''}</div>
+    <div class="codebox" id="pack-all" style="display:none"></div>
+  </details>`:''}
   <details class="card" ${restoreMsg?'open':''}>
     <summary>Загрузить данные классов (для педагога-психолога)</summary>
     <p class="small muted">Вставьте сюда всё, что прислали классные руководители: можно сразу несколько сообщений или всю переписку. Программа найдёт данные каждого класса. Если класс уже есть, ответы обновятся. Так же восстанавливается резервная копия.</p>
@@ -1140,6 +1150,8 @@ const ACT={
   'import'(){const cl=getClass(view.id);tv.importMsg=importAnswers(cl,document.getElementById('codes-in').value);save();render()},
   'del-ans'(b){const i=b.dataset.i;if(tv.confirm!=='a'+i){tv.confirm='a'+i;render();return}
     delete getClass(view.id).answers[i];tv.confirm=null;save();render()},
+  'copy-all'(b){const t=allPacksText(),el=document.getElementById('pack-all');el.textContent=t;el.style.display='';el.style.userSelect='text';copy(t,b,el)},
+  'dl-all'(b){saveFile('Социометрия_все_классы_'+new Date().toLocaleDateString('ru-RU').replace(/\./g,'-')+'.txt',allPacksText(),b,'text/plain')},
   'copy-pack'(b){copy(packText(getClass(view.id)),b,document.getElementById('pack'))},
   'dl-pack'(b){const cl=getClass(view.id);saveFile(fileName(cl,'txt'),packText(cl),b,'text/plain')},
   'dl-report'(b){const cl=getClass(view.id);saveFile(fileName(cl,'html'),reportFile(cl),b,'text/html')},
