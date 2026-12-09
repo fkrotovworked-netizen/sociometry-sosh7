@@ -686,8 +686,8 @@ function renderNew(){
       <label class="f" for="f-name">Класс<input type="text" id="f-name" value="${esc(f.name)}" placeholder="7 «Б»" maxlength="40"></label>
       <label class="f" for="f-teacher">Классный руководитель<input type="text" id="f-teacher" value="${esc(f.teacher||'')}" placeholder="Иванова М. П." maxlength="60"></label>
       <label class="f" for="f-age">Возраст<select id="f-age"><option value="s" ${f.age==='s'?'selected':''}>2–11 класс</option><option value="j" ${f.age==='j'?'selected':''}>2–4 класс (вопросы проще)</option></select></label>
-      <label class="f" for="f-k">Сколько выборов в каждом вопросе<select id="f-k">${[1,2,3,4,5].map(n=>`<option ${+f.k===n?'selected':''}>${n}</option>`).join('')}</select><small>Классический вариант — 3 выбора.</small></label>
-      <div class="f"><span>Вопросы об отказах</span><label class="check"><input type="checkbox" id="f-neg" ${f.neg?'checked':''}><span>Включить вопросы «с кем не хотел бы…». Дают полную картину, но требуют бережности. В 2–4 классах лучше выключить.</span></label></div>
+      <label class="f" for="f-k">Сколько выборов в каждом вопросе<select id="f-k" ${f.age==='j'?'disabled':''}>${[1,2,3,4,5].map(n=>`<option ${+f.k===n?'selected':''}>${n}</option>`).join('')}</select><small>${f.age==='j'?'Для 2–4 классов — всегда 3 выбора, по методике.':'Классический вариант — 3 выбора.'}</small></label>
+      <div class="f"><span>Вопросы об отказах</span><label class="check"><input type="checkbox" id="f-neg" ${f.neg?'checked':''} ${f.age==='j'?'disabled':''}><span>${f.age==='j'?'В 2–4 классах не задаются: только 2 вопроса с положительным выбором — «с кем сидеть за партой» и «кого позвать на день рождения».':'Включить вопросы «с кем не хотел бы…». Дают полную картину, но требуют бережности.'}</span></label></div>
     </div>
     <label class="f" for="f-list">Ученики — каждый с новой строки
       <small>Фамилия и имя (например «Иванов Пётр»). Чтобы на социограмме были видны мальчики и девочки, допишите через запятую «м» или «ж».</small>
@@ -701,6 +701,7 @@ function renderNew(){
 function readForm(){
   form={name:document.getElementById('f-name').value.trim(),teacher:document.getElementById('f-teacher').value.trim().slice(0,60),age:document.getElementById('f-age').value,
     k:+document.getElementById('f-k').value,neg:document.getElementById('f-neg').checked,list:document.getElementById('f-list').value};
+  if(form.age==='j'){form.k=3;form.neg=false}
 }
 function parseList(txt){
   const out=[];
@@ -1274,6 +1275,7 @@ function doRestore(t){
 app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT'||b.tagName==='DETAILS')return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
 app.addEventListener('change',e=>{const b=e.target;if(b.tagName==='INPUT'&&b.type==='checkbox'&&b.dataset.act&&ACT[b.dataset.act])ACT[b.dataset.act](b);
   if(b.id==='restore-file'&&b.files.length){Promise.all([...b.files].map(f=>f.text())).then(ts=>doRestore(ts.join('\n')))}
+  if(b.id==='f-age'){readForm();if(form.age!=='j')form.neg=true;render()}
   if(b.id==='t-teacher'){const cl=getClass(view.id);if(cl){cl.teacher=b.value.trim().slice(0,60);save();render()}}});
 app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('classrow')){e.preventDefault();e.target.click()}});
 app.addEventListener('toggle',e=>{if(e.target.dataset&&e.target.dataset.act==='mx-toggle')tv.mxOpen=e.target.open},true);
