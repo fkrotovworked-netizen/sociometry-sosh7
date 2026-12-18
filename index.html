@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}[data-act="restore"][hidden]{display:none}
+</style>
 </head>
 <body>
 <title>Социометрия класса</title>
@@ -276,7 +277,8 @@ function classCode(cl){
   return 'CLS1-'+b64u(encStr(head+'\n'+body));
 }
 function parseClassCode(text){
-  const m=String(text||'').replace(/\s+/g,'').match(/CLS1-([A-Za-z0-9_-]{8,})/);
+  // Отделяем пункт 4 до удаления переносов внутри длинного кода.
+  const m=String(text||'').replace(/\s+4[).][\s\S]*$/,'').replace(/\s+/g,'').match(/CLS1-([A-Za-z0-9_-]{8,})/);
   if(!m)return null;
   try{
     const lines=decStr(unb64u(m[1])).split('\n');
@@ -299,9 +301,9 @@ function importAnswers(cl,text){
   const N=cl.students.length,nq=qList(cl).length;
   let m;
   while((m=re.exec(text))){
-    if(m[1]!==cl.id){r.foreign++;continue}
     const body=m[0].slice(0,-2);
     if(chk(body)!==m[4]){r.broken++;continue}
+    if(m[1]!==cl.id){r.foreign++;if(!r.other)r.other=m[1];continue}
     const self=A.indexOf(m[2]);const segs=m[3].split('.');
     if(self<0||self>=N||segs.length!==nq){r.broken++;continue}
     let ok=true;
@@ -611,12 +613,13 @@ function renderTeacher(){
     <div class="codebox" id="pack-all" style="display:none"></div>
   </details>`:''}
   <details class="card" ${restoreMsg?'open':''}>
-    <summary>Загрузить данные классов (для педагога-психолога)</summary>
-    <p class="small muted">Вставьте сюда всё, что прислали классные руководители: можно сразу несколько сообщений или всю переписку. Программа найдёт данные каждого класса. Если класс уже есть, ответы обновятся. Так же восстанавливается резервная копия.</p>
-    <label class="f" for="restore-in">Сообщения классных руководителей<textarea id="restore-in" class="code" placeholder="Социометрия · 7 «Б» … SOCPACK1-…~"></textarea></label>
+    <summary>Загрузить данные классов или восстановить по коду</summary>
+    <p class="small muted"><b>Потеряли класс?</b> Вставьте исходное приглашение или код CLS1-… Сверьте название и число учеников. Ответы SM1-… нужно добавить отдельно.</p>
+    <p class="small muted">Для переноса вместе с ответами вставьте сообщения с SOCPACK1-… или выберите файлы. Ответы в существующих классах обновятся.</p>
+    <label class="f" for="restore-in">Код класса или сообщения<textarea id="restore-in" class="code" placeholder="Социометрия · 7 «Б» … SOCPACK1-…~"></textarea></label>
     <label class="f">…или выберите файлы (.txt, можно несколько сразу)<input type="file" id="restore-file" accept=".txt,.json,text/plain,application/json" multiple></label>
-    ${restoreMsg?`<div class="msg ${restoreMsg.ok?'ok':'err'}">${esc(restoreMsg.t)}</div>`:''}
-    <div class="row"><button class="btn primary" data-act="restore">Загрузить</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" data-act="restore" ${restoreMsg?.cls?'hidden':''}>Загрузить</button></div>
+    ${restoreMsg?`<div role="status" tabindex="-1" class="msg ${restoreMsg.ok?'ok':'err'}">${esc(restoreMsg.t)}</div>${restoreMsg.cls?'<button class="btn primary" data-act="recover">Открыть класс для сбора ответов</button>':''}`:''}
   </details>
   ${methodCard()}`;
 }
@@ -776,8 +779,8 @@ function tabCollect(cl){
   let msg='';
   if(m){const parts=[];
     if(m.added)parts.push(`добавлено: ${m.added}`);if(m.updated)parts.push(`обновлено: ${m.updated}`);if(m.same)parts.push(`уже были: ${m.same}`);
-    if(m.foreign)parts.push(`от другого класса: ${m.foreign}`);if(m.broken)parts.push(`повреждённых: ${m.broken}`);
-    msg=parts.length?`<div class="msg ${m.added||m.updated?'ok':'warn'}">Готово — ${parts.join(', ')}.${m.broken?' Повреждённый код мог обрезаться при копировании — попросите ученика прислать его ещё раз.':''}</div>`
+    if(m.foreign)parts.push(`из другого опроса: ${m.foreign}`);if(m.broken)parts.push(`повреждённых: ${m.broken}`);
+    msg=parts.length?`<div class="msg ${m.added||m.updated?'ok':'warn'}">Итог — ${parts.join(', ')}.${m.foreign?`<br>Ожидается <b>SM1-${cl.id}-…</b>, получен <b style="white-space:nowrap">SM1-${m.other}-…</b>. Проверьте исходное приглашение. Если открыт нужный опрос, отправьте ученику «Только код класса» из вкладки «Раздать» и попросите пройти ещё раз. Не исправляйте код ответа вручную.`:''}${m.broken?' Повреждённый код мог обрезаться при копировании — попросите ученика прислать его ещё раз.':''}</div>`
       :`<div class="msg warn">Коды ответов не найдены. Код выглядит так: SM1-${cl.id}-…</div>`}
   return `
   <div class="card">
@@ -1262,17 +1265,34 @@ const ACT={
       list:cl.students.map(st=>st.n+(st.g?', '+st.g:'')).join('\n')};go('new')},
   'del-class'(){if(tv.confirm!=='delclass'){tv.confirm='delclass';render();return}
     store.classes=store.classes.filter(c=>c.id!==view.id);save();tv.confirm=null;go('teacher')},
+  'recover'(){
+    const c=restoreMsg&&restoreMsg.cls;if(!c)return;
+    const existing=getClass(c.id);
+    if(existing&&existing.code!==c.code)return;
+    if(!existing){store.classes.unshift({...c,teacher:'',answers:{},created:Date.now()});save()}
+    restoreMsg=null;tv={tab:'collect',crit:'all',neg:false,mut:false,confirm:null,importMsg:null};
+    go('class',{id:c.id})},
   'restore'(){const t=document.getElementById('restore-in').value;doRestore(t)}
 };
 function doRestore(t){
   const r=importPacks(t);
   if(r.add||r.upd){save();restoreMsg={ok:true,t:`Готово: ${r.add?'новых классов — '+r.add:''}${r.add&&r.upd?', ':''}${r.upd?'обновлено — '+r.upd:''} (${r.names.join(', ')}).${r.bad?' Не удалось прочитать: '+r.bad+' — попросите прислать сообщение ещё раз целиком.':''}`}}
-  else if(/CLS1-/.test(t)){const c=parseClassCode(t);
-    restoreMsg={ok:false,t:`Это код класса${c?' «'+c.name+'» ('+c.students.length+' уч.)':''} — приглашение для детей. В нём только список фамилий, ответов детей там нет. Попросите классного руководителя открыть класс на сайте → вкладка «4. Отправить психологу» → «Скопировать сообщение» и прислать вам именно его (оно начинается со слова «Социометрия» и содержит SOCPACK1-).`}}
+  else if(/CLS1-/.test(t)&&!t.includes('SOCPACK1-')){
+    const c=parseClassCode(t);
+    if((t.match(/CLS1-/g)||[]).length!==1||!c||c.students.length>45||classCode(c)!==c.code||
+       c.students.some(st=>!st.n.trim()||!['','м','ж'].includes(st.g))||
+       (getClass(c.id)&&getClass(c.id).code!==c.code))
+      restoreMsg={ok:false,t:'Проверьте код. Вставьте один исходный код CLS1-… целиком, без текста после него.'};
+    else restoreMsg={ok:true,cls:c,t:`${c.name} · учеников: ${c.students.length} · ответы SM1-${c.id}-… Сверьте список перед добавлением ответов. Уже собранные ответы сохранятся.`};
+  }
   else restoreMsg={ok:false,t:r.bad?'Данные повреждены — скорее всего, сообщение скопировано не целиком. Попросите классного руководителя прислать его ещё раз.':'Данные классов не найдены. Нужен текст, в котором есть SOCPACK1-…~'};
   render();
+  app.querySelector('[role="status"]')?.focus();
 }
 app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT'||b.tagName==='DETAILS')return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
+app.addEventListener('input',e=>{if(e.target.id==='restore-in'&&restoreMsg){
+  restoreMsg=null;e.target.closest('details').querySelector('[data-act="restore"]').hidden=false;e.target.closest('details').querySelectorAll('[role="status"],[data-act="recover"]').forEach(el=>el.remove())
+}});
 app.addEventListener('change',e=>{const b=e.target;if(b.tagName==='INPUT'&&b.type==='checkbox'&&b.dataset.act&&ACT[b.dataset.act])ACT[b.dataset.act](b);
   if(b.id==='restore-file'&&b.files.length){Promise.all([...b.files].map(f=>f.text())).then(ts=>doRestore(ts.join('\n')))}
   if(b.id==='f-age'){readForm();if(form.age!=='j')form.neg=true;render()}
