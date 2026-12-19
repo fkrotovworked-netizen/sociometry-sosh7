@@ -222,6 +222,7 @@ footer .logo{width:26px;height:26px}
   </header>
   <main id="app" class="wrap" aria-live="polite"></main>
   <footer>
+    <a class="btn ghost small" href="https://sosh7-register.vercel.app/" target="_blank" rel="noopener">Кабинет психолога ↗</a>
     <img class="logo" src="ship.png" alt="">
     <span>МАОУ СОШ № 7 · Социометрия класса (методика Дж. Морено)</span>
     <span style="margin-left:auto">Подготовила: Короткова О. И., педагог-психолог</span>
@@ -460,9 +461,67 @@ window.addEventListener('hashchange',route);
 document.querySelectorAll('.top nav a').forEach(a=>a.addEventListener('click',e=>{if(location.hash===a.getAttribute('href')){e.preventDefault();route();window.scrollTo(0,0)}}));
 
 /* ================= Экраны ================= */
+
+const publicPart="MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAzB6toDjHjQ86rZfAGR3J+qB5XYzwRNsjduUyWiL+k7tWCMS0S6g8KqB0CPtXJMriPIps/LySbzr9s4N0RU5tvZdiGaj4kBITwSozaUljGJT3Wpj/mRNOXnSXsu+HkVEgqsHYAbHwHOp2D3ogeaOM0iOy889b/mkH/A2+PIsZPmLkHpObyN218rAzGyyafI1H9IC4ZYWg/xunZGORulAkOgrcbJ6N+AqyQYlLM+uCDAN7T4XL+G6s7DYLkUZgHF13Bzir8uapoBb6uPjwnrL0E5Ix7yv9ybYRi+Bnc/15KF1tYGDkdvMiY2qmAZvJgBz0AQuQ3C0//t3uYWdtufaF/VErE+3T+pYeWNpWouoaH/pNsaRi1TmedPNMRtVbWbpAGmUJMPPU3K9ffzulvQ6vGhFPvgWnoWd8T0dgB6TSCmoUge4PDp2fFu/U2KKNoJCdM416xbRW8Y6jJcUHDn/nVWjDkEI4JA9bM8ov7ZEDuo7cmw/acXRt6uDmvkt7P4knAgMBAAE=";
+const asBytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const asText=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const rsa={name:'RSA-OAEP',hash:'SHA-256'};
+async function seal(value){
+ const key=await crypto.subtle.importKey('spki',asBytes(publicPart),rsa,false,['wrapKey']);
+ const aes=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const payload=await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,new TextEncoder().encode(JSON.stringify(value)));
+ return [await crypto.subtle.wrapKey('raw',aes,key,rsa),iv,payload].map(asText).join('.');
+}
+
+const registry='https://sosh7-register.vercel.app';
+const registryNote='В закрытом кабинете психолога видны номер и буква класса, дата регистрации, размер класса и число добавленных ответов. Имена и ответы попадут в кабинет только при отдельной отправке отчёта учителем.';
+function registryName(name){
+ const m=name.trim().toUpperCase().match(/^(1[01]|[1-9])(?!\d)[\s.«"„“”’-]*([А-ЯЁA-Z](?![А-ЯЁA-Z]))?/u);
+ return (m?m[1]+(m[2]?' '+m[2]:''):'—')+(/\(повтор\)/i.test(name)?' · повтор':'');
+}
+let queue=Promise.resolve();
+const active=new Set(),failed=new Set();
+function statusText(){
+ const status=document.getElementById('reg-status');
+ if(!status)return;
+ const classes=view.name==='class'?[getClass(view.id)]:store.classes.filter(c=>!c.demo);
+ const retry=classes.some(c=>failed.has(c));
+ status.textContent=retry?'Реестр недоступен. Можно продолжать опрос.':classes.some(c=>active.has(c))?'Обновляем реестр…':'Регистрация в реестре подтверждена.';
+ document.getElementById('reg-retry').hidden=!retry;
+}
+function registryStatus(){
+ return '<div class="row"><span id="reg-status" class="muted small" role="status"></span><button hidden id="reg-retry" class="btn ghost small" data-act="reg-retry">Повторить отправку</button></div>';
+}
+function registerClasses(){
+ if(!['teacher','class'].includes(view.name))return;
+ const classes=view.name==='class'?[getClass(view.id)]:store.classes;
+ for(const cl of classes){
+   if(!cl||cl.demo||active.has(cl)||cl.registeredCount===Object.keys(cl.answers).length)continue;
+   active.add(cl);failed.delete(cl);
+   queue=queue.then(async()=>{
+     try{
+       if(!store.classes.includes(cl))return;
+       const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sosh7:v1:'+cl.code));
+       const id=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+       const count=Object.keys(cl.answers).length;
+       const r=await fetch(registry+'/api/classes',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
+         headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),
+         body:JSON.stringify({id,name:registryName(cl.name),count,total:cl.students.length})});
+       if(r.status!==204)throw Error();
+       cl.registeredCount=count;save();
+     }catch{failed.add(cl)}
+     finally{active.delete(cl);statusText()}
+     if(!failed.has(cl)&&cl.registeredCount!==Object.keys(cl.answers).length)registerClasses();
+   });
+ }
+ statusText();
+}
+window.addEventListener('online',registerClasses);
 function render(){
   const v=view.name;
   app.innerHTML=v==='student'?renderStudent():v==='teacher'?renderTeacher():v==='new'?renderNew():v==='class'?renderClass():v==='school'?renderSchool():renderHome();
+  registerClasses();
 }
 
 function renderHome(){
@@ -499,7 +558,8 @@ function renderHome(){
   </div>
   <div class="note">
     <span class="hand">Про личные данные</span>
-    <p class="small">Ответы никуда не отправляются: список класса и результаты хранятся только в браузере учителя. Ученики передают учителю короткий код, по которому нельзя прочитать имена без списка класса.</p>
+    <p class="small">${registryNote}</p>
+    <p class="small">Имена и ответы хранятся в браузере учителя. Учитель может отдельно отправить отчёт школьному психологу. Ученики передают учителю короткий код, по которому нельзя прочитать имена без списка класса.</p>
   </div>`;
 }
 
@@ -538,7 +598,7 @@ function renderStudent(){
         <li>Будет ${n} ${plural(n,'вопрос','вопроса','вопросов')}. В каждом можно выбрать <b>до ${cl.k}</b> ${plural(cl.k,'одноклассника','одноклассников','одноклассников')}.</li>
         <li>Здесь нет правильных и неправильных ответов. Это не контрольная.</li>
         <li>Отвечай сам(а), не советуйся с соседом и не показывай свои ответы.</li>
-        <li>Твои ответы увидит только классный руководитель. Никто в классе их не узнает.</li>
+        <li>Твои ответы увидит классный руководитель. Если учитель передаст отчёт школьному психологу, он тоже увидит ответы.</li>
         ${cl.neg?'<li>В последних вопросах можно никого не выбирать, если не хочется.</li>':''}
       </ul>
       <div class="row"><button class="btn primary" data-act="stu-start">Начать</button><button class="btn ghost" data-act="stu-back-who">Это не я</button></div>
@@ -589,6 +649,8 @@ function renderTeacher(){
   <div class="card">
     <span class="tag">Кабинет классного руководителя</span>
     <h2>Мои <em>классы</em></h2>
+    <p class="muted small">${registryNote}</p>
+    ${cls.some(c=>!c.demo)?registryStatus():''}
     ${!saveOk?'<div class="msg err">Браузер не даёт сохранять данные (возможно, режим «инкогнито»). Работать можно, но после закрытия вкладки всё пропадёт — сделайте резервную копию.</div>':''}
     ${cls.length?`<div class="grid3">${cls.map(c=>{const n=Object.keys(c.answers).length;return `
       <button class="card classcard" data-act="open-class" data-id="${c.id}">
@@ -600,15 +662,16 @@ function renderTeacher(){
       </button>`}).join('')}</div>`
       :`<p class="muted">Здесь пока нет классов. Создайте первый — или посмотрите, как выглядит готовый отчёт, на примере.</p>`}
     <div class="row">
+      <a class="btn ghost" rel="noopener noreferrer" href="${registry}" target="_blank">Кабинет психолога ↗</a>
       <button class="btn primary" data-act="new-class">Новый класс</button>
       ${cls.some(c=>c.demo)?'':'<button class="btn ghost" data-act="demo">Посмотреть на примере</button>'}
     </div>
-    <p class="muted small">Данные хранятся только в этом браузере на этом устройстве. Чтобы перенести класс на другой компьютер или передать психологу, откройте класс → «Отправить психологу».</p>
+    <p class="muted small">Списки и ответы хранятся только в этом браузере на этом устройстве. Чтобы перенести класс на другой компьютер или передать психологу, откройте класс → «Отправить психологу».</p>
   </div>
   ${schoolSummary()}
   ${cls.filter(c=>!c.demo).length?`<details class="card">
     <summary>Перенести все классы на другое устройство (телефон ↔ компьютер)</summary>
-    <p class="small muted">Сайт хранит данные только в этом браузере, поэтому на другом телефоне или компьютере их сначала не видно. Чтобы перенести <b>все классы сразу</b>: скопируйте сообщение (или скачайте файл) и отправьте его себе — например, в «Избранное» мессенджера или на почту. На другом устройстве откройте эту же ссылку → «Я классный руководитель» → «Загрузить данные классов» → вставьте сообщение (или выберите файл) → «Загрузить». Повторяйте, когда добавятся новые классы: уже загруженные просто обновятся.</p>
+    <p class="small muted">Сайт хранит списки и ответы только в этом браузере, поэтому на другом телефоне или компьютере их сначала не видно. Чтобы перенести <b>все классы сразу</b>: скопируйте сообщение (или скачайте файл) и отправьте его себе — например, в «Избранное» мессенджера или на почту. На другом устройстве откройте эту же ссылку → «Я классный руководитель» → «Загрузить данные классов» → вставьте сообщение (или выберите файл) → «Загрузить». Повторяйте, когда добавятся новые классы: уже загруженные просто обновятся.</p>
     <div class="row"><button class="btn primary" data-act="copy-all">Скопировать все классы (${cls.filter(c=>!c.demo).length})</button>${canSave()?'<button class="btn ghost" data-act="dl-all">Скачать файл .txt</button>':''}</div>
     <div class="codebox" id="pack-all" style="display:none"></div>
   </details>`:''}
@@ -696,6 +759,7 @@ function renderNew(){
       <small>Фамилия и имя (например «Иванов Пётр»). Чтобы на социограмме были видны мальчики и девочки, допишите через запятую «м» или «ж».</small>
       <textarea id="f-list" style="min-height:260px" placeholder="Иванов Пётр, м&#10;Смирнова Анна, ж&#10;…">${esc(f.list)}</textarea></label>
     ${f.err?`<div class="msg err">${esc(f.err)}</div>`:''}
+    <p class="small muted">${registryNote} При создании класс регистрируется автоматически.</p>
     <div class="row"><button class="btn primary" data-act="create">Создать класс</button><button class="btn ghost" data-act="to-teacher">Отмена</button></div>
     <p class="muted small">После того как ученики начнут отвечать, список менять нельзя: коды ответов привязаны к порядку учеников.</p>
   </div>`;
@@ -732,6 +796,7 @@ function renderClass(){
     <p class="muted small num">${N} ${plural(N,'ученик','ученика','учеников')} · до ${cl.k} ${plural(cl.k,'выбора','выборов','выборов')} в вопросе · ${cl.neg?'с вопросами об отказах':'только положительные выборы'}${cl.demo?' · <b>пример с вымышленными данными</b>':''}</p></div>
     ${cl.demo?'':'<button class="btn ghost small" data-act="repeat">Повторить опрос с этим списком</button>'}
   </div>
+  ${cl.demo?'':registryStatus()}
   <nav class="tabs">${tabs.map(([id,t])=>`<button class="tab ${tv.tab===id?'on':''}" data-act="tab" data-tab="${id}">${t}</button>`).join('')}</nav>
   ${body}`;
 }
@@ -743,7 +808,7 @@ function inviteText(cl){
 3) Вставьте код класса:
 ${cl.code}
 4) Ответьте на вопросы и пришлите мне код ответа ЛИЧНЫМ сообщением (не в общий чат).
-Отвечайте сами, честно и не показывайте ответы друг другу. Ваши ответы увижу только я.`;
+Отвечайте сами, честно и не показывайте ответы друг другу. Ответы увижу я и, если мы передадим отчёт, школьный психолог.`;
 }
 function tabShare(cl){
   return `
@@ -765,7 +830,7 @@ function tabShare(cl){
   <div class="card">
     <span class="secno">/03</span>
     <h3>Что сказать ученикам перед опросом</h3>
-    <div class="note"><p><i>«Ребята, мы хотим, чтобы в нашем классе всем было комфортно учиться и общаться. Ответьте, пожалуйста, на несколько вопросов о ваших одноклассниках. Правильных и неправильных ответов нет. Отвечайте честно и самостоятельно. Ваши ответы увижу только я, и я никому их не покажу».</i></p></div>
+    <div class="note"><p><i>«Ребята, мы хотим, чтобы в нашем классе всем было комфортно учиться и общаться. Ответьте, пожалуйста, на несколько вопросов о ваших одноклассниках. Правильных и неправильных ответов нет. Отвечайте честно и самостоятельно. Ответы увижу я и, если мы передадим отчёт, школьный психолог».</i></p></div>
     <ul class="dots blue small">
       <li>Нужны ответы не меньше чем от 80% класса.</li>
       <li>Если кто-то отказывается отвечать — не настаивайте.</li>
@@ -806,7 +871,9 @@ function tabFile(cl){
     <h3>Отправить данные педагогу-психологу</h3>
     ${n<Math.ceil(cl.students.length*.8)?`<div class="msg warn">Пока ответили ${n} из ${cl.students.length}. Можно отправить и сейчас, а когда ответят остальные — отправить ещё раз: данные у психолога обновятся.</div>`:''}
     <label class="f" for="t-teacher">Ваше ФИО (увидит психолог)<input type="text" id="t-teacher" value="${esc(cl.teacher||'')}" placeholder="Иванова М. П." maxlength="60"></label>
-    <p class="small">Скопируйте сообщение${canSave()?' или скачайте файл':''} и отправьте психологу <b>Коротковой Ольге Ивановне</b> лично: в мессенджере или по почте. Не пересылайте в общие чаты — там ответы детей.</p>
+    ${cl.demo?'':`<p>В закрытый кабинет психолога поступит зашифрованная копия списка с именами, данными учителя и индивидуальными ответами. Передавайте отчёт, только если участники об этом знают и у вас есть разрешение. Новые ответы нужно отправить повторно.</p>
+    <div class="row"><button class="btn primary" data-act="send-private">Отправить в кабинет</button><span id="sent" role="status"></span></div>`}
+    <p class="small">Или скопируйте сообщение${canSave()?' или скачайте файл':''} и отправьте психологу <b>Коротковой Ольге Ивановне</b> лично: в мессенджере или по почте. Не пересылайте в общие чаты — там ответы детей.</p>
     <div class="codebox" id="pack" style="user-select:text">${esc(packText(cl))}</div>
     <div class="row"><button class="btn primary" data-act="copy-pack">Скопировать сообщение</button>${canSave()?'<button class="btn ghost" data-act="dl-pack">Скачать файл .txt</button>':''}</div>
   </div>
@@ -1265,6 +1332,18 @@ const ACT={
       list:cl.students.map(st=>st.n+(st.g?', '+st.g:'')).join('\n')};go('new')},
   'del-class'(){if(tv.confirm!=='delclass'){tv.confirm='delclass';render();return}
     store.classes=store.classes.filter(c=>c.id!==view.id);save();tv.confirm=null;go('teacher')},
+  async 'send-private'(b){
+    const c=getClass(view.id),el=document.getElementById('sent');
+    if(!c||c.demo||!el||!confirm('Передать имена и ответы школьному психологу? Подтвердите, что участники проинформированы и передача разрешена.'))return;
+    b.disabled=true;el.textContent='Отправляем…';
+    try{
+      const data=await seal(packCode(c));
+      const r=await fetch(registry+'/api/surveys',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'pack',data}),signal:AbortSignal.timeout(30000)});
+      if(r.status!==204)throw Error();
+      el.textContent='Отчёт передан в кабинет психолога.';
+    }catch{el.textContent='Отправка не подтверждена. Проверьте соединение или сохраните файл.';b.disabled=false}
+  },
+  'reg-retry'(){registerClasses()},
   'recover'(){
     const c=restoreMsg&&restoreMsg.cls;if(!c)return;
     const existing=getClass(c.id);
